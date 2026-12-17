@@ -38,6 +38,20 @@ export function JourneySection({ section, content, hideHeader = false }) {
 
   return (
     <>
+      {/* On the dedicated page the masthead already carries the title and the
+          chapter count; only the view switch is still useful here. */}
+      {hideHeader ? (
+        <div className="section-tools">
+          <button
+            type="button"
+            className="chip"
+            onClick={() => setOrientation(orientation === 'vertical' ? 'horizontal' : 'vertical')}
+          >
+            {orientation === 'vertical' ? 'Horizontal view' : 'Vertical view'}
+          </button>
+        </div>
+      ) : null}
+
       <MaybeHeader show={hideHeader}
         section={section}
         aside={

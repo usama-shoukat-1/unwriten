@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useEditor } from '../state/EditorProvider.jsx';
-import { findSectionBySlug } from '../model/schema.js';
+import { findSectionBySlug, navSections } from '../model/schema.js';
 import { PageHeader } from '../components/navigation/PageHeader.jsx';
 import { SectionRenderer } from '../components/sections/SectionRenderer.jsx';
 import { NotFoundPage } from './NotFoundPage.jsx';
@@ -48,13 +48,19 @@ export function SectionPage({ slug }) {
     return <NotFoundPage title="Section not found" message="This section may have been renamed or removed." />;
   }
 
+  // Position in the site navigation ("02"), shown in the page masthead.
+  const nav = navSections(viewContent);
+  const navIndex = nav.findIndex((item) => item.id === section.id);
+  // Home is 01 in the site menu, so the first section is 02 — same numbering.
+  const pageIndex = navIndex >= 0 ? String(navIndex + 2).padStart(2, '0') : null;
+
   const width = section.layout?.width || 'wide';
   const containerClass = width === 'full' ? 'container-full' : width === 'narrow' ? 'container-narrow' : 'container';
   const isHero = section.type === 'hero';
 
   return (
     <div className="page-enter" key={section.id}>
-      {!isHero ? <PageHeader section={section} meta={metaFor(section, viewContent)} /> : null}
+      {!isHero ? <PageHeader section={section} meta={metaFor(section, viewContent)} index={pageIndex} /> : null}
       <section className="section section-focused" style={section.background?.type === 'color' ? { background: section.background.color } : undefined}>
         {isHero ? (
           <SectionRenderer section={section} content={viewContent} />

@@ -17,6 +17,7 @@ import {
 import { mapLegacyData, looksLikeLegacy, buildMigrationPlan } from '../src/services/migration.js';
 import { mergeContent, interpretBackup } from '../src/services/backup.js';
 import { goalStats, sortedGoals, autoChaptersFromMemories, filterAlbums, chapterPhotos } from '../src/model/selectors.js';
+import { formatCount } from '../src/lib/format.js';
 
 let passed = 0;
 const test = async (name, fn) => {
@@ -33,6 +34,20 @@ const test = async (name, fn) => {
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const PNG2 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+console.log('Formatting');
+
+await test('counts pluralise correctly in page mastheads and pills', () => {
+  assert.equal(formatCount(1, 'memory'), '1 memory');
+  assert.equal(formatCount(2, 'memory'), '2 memories');
+  assert.equal(formatCount(2, 'entry'), '2 entries');
+  assert.equal(formatCount(0, 'album'), '0 albums');
+  assert.equal(formatCount(3, 'album'), '3 albums');
+  assert.equal(formatCount(7, 'photograph'), '7 photographs');
+  assert.equal(formatCount(4, 'chapter'), '4 chapters');
+  assert.equal(formatCount(2, 'day'), '2 days');
+  assert.equal(formatCount(2, 'story'), '2 stories');
+});
 
 console.log('Schema');
 

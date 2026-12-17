@@ -841,10 +841,54 @@ html[data-motion='off'] .scroll-hint-line::after { animation: none; }
   text-align: right;
 }
 
+/* The eyebrow of a focused page carries its position in the navigation:
+   "02 —— COLLECTION". It marks a page as a page, not a repeated section head. */
+.page-header-rail {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 14px;
+}
+
+.page-index {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+  color: var(--accent);
+}
+
+.page-index::after {
+  content: '';
+  width: clamp(18px, 3vw, 34px);
+  height: 1px;
+  background: var(--line-strong);
+}
+
+/* A focused page starts closer to its masthead than a home-page section. */
+.section-focused { padding-block: clamp(36px, 5vw, 58px) var(--section-pad); }
+
+/* Slim utility rail above a page body (e.g. the timeline view switch). */
+.section-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-bottom: 26px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.section-tools .eyebrow { color: var(--muted); }
+
 @media (max-width: 720px) {
   .page-header { padding-top: 104px; }
   .page-header-grid { grid-template-columns: 1fr; }
   .page-header-meta { justify-items: start; text-align: left; }
+  .section-focused { padding-block: 32px var(--section-pad); }
+  .section-tools { margin-bottom: 20px; }
 }
 
 /* ---------------- photo layouts ---------------- */

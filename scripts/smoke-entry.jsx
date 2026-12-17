@@ -553,8 +553,42 @@ try {
     const title = document.querySelector('.page-title');
     if (!title) throw new Error('no page header');
   });
+  check('a focused page states its title and intro exactly once', () => {
+    const mastheads = document.querySelectorAll('.page-header');
+    if (mastheads.length !== 1) throw new Error(`expected one masthead, saw ${mastheads.length}`);
+    const titles = [...document.querySelectorAll('h1, h2')].filter((node) => /^(Photographs|Gallery)$/i.test(node.textContent.trim()));
+    if (titles.length !== 1) throw new Error(`page title repeated ${titles.length}x`);
+    // The same copy must not come back as a section head inside the page body.
+    if (document.querySelector('.section-head')) throw new Error('section head repeated inside a focused page');
+    const masthead = document.querySelector('.page-header');
+    const eyebrow = masthead.querySelector('.eyebrow')?.textContent.trim().toLowerCase();
+    const copy = [...document.querySelectorAll('.section-focused .eyebrow, .section-focused .section-title')]
+      .map((node) => node.textContent.trim().toLowerCase())
+      .filter(Boolean);
+    if (eyebrow && copy.includes(eyebrow)) throw new Error(`eyebrow "${eyebrow}" repeated in the page body`);
+    if (document.querySelector('.section-focused a[href="#/s/gallery"], .section-focused a[href="/s/gallery"]')) throw new Error('page links to itself');
+  });
+  check('a focused page carries its navigation position', () => {
+    const index = document.querySelector('.page-header .page-index');
+    if (!index) throw new Error('page index missing');
+    if (!/^\d{2}$/.test(index.textContent.trim())) throw new Error(`unexpected page index "${index.textContent}"`);
+    const navLinks = [...document.querySelectorAll('.nav-links a')].map((node) => node.textContent.trim().toLowerCase());
+    const position = navLinks.indexOf('gallery');
+    if (position < 0) throw new Error('gallery link missing from the navigation');
+    if (Number(index.textContent.trim()) !== position + 2) throw new Error('page index does not match the navigation order');
+  });
   check('the new album appears in the gallery', () => {
     if (!document.body.textContent.includes('Smoke test album')) throw new Error('album not rendered');
+  });
+  await checkAsync('focused pages do not leak their masthead into other pages', async () => {
+    for (const slug of ['memories', 'journey', 'thoughts', 'someday']) {
+      window.location.hash = `#/s/${slug}`;
+      window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+      await sleep(220);
+      if (document.querySelectorAll('.page-header').length !== 1) throw new Error(`${slug}: masthead count wrong`);
+      if (document.querySelector('.section-head')) throw new Error(`${slug}: section head repeated`);
+      if (!document.querySelector('.page-title')) throw new Error(`${slug}: no page title`);
+    }
   });
 
   window.location.hash = '#/';

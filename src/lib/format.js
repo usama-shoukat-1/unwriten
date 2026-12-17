@@ -37,8 +37,14 @@ export function formatBytes(bytes = 0) {
   return `${value >= 10 || index === 0 ? Math.round(value) : value.toFixed(1)} ${units[index]}`;
 }
 
-export function formatCount(n, singular, plural = `${singular}s`) {
-  return `${n} ${n === 1 ? singular : plural}`;
+const IRREGULAR_PLURALS = { memory: 'memories', entry: 'entries', story: 'stories', day: 'days' };
+
+/** "1 album", "2 albums", "2 memories" — never "2 memorys". */
+export function formatCount(n, singular, plural) {
+  const word = plural
+    || IRREGULAR_PLURALS[singular]
+    || (/[^aeiou]y$/.test(singular) ? `${singular.slice(0, -1)}ies` : `${singular}s`);
+  return `${n} ${n === 1 ? singular : word}`;
 }
 
 export function relativeTime(iso) {
