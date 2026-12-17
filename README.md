@@ -1,25 +1,278 @@
-# THE UNWRITTEN — Personal Digital Archive
+# THE UNWRITTEN
 
-## Start the website
-1. Install Node.js LTS (if it is not already installed).
-2. Extract this folder.
-3. Double-click `START-WEBSITE.bat`.
-4. Open the local address shown in the command window (normally http://localhost:5173).
+A private, expandable personal archive — photographs, memories, writing, a timeline and the things still to come — with a **built-in visual editor**. You can redesign the whole site without touching code.
 
-Or run these commands inside this folder:
-```cmd
+Dark, editorial, quiet by design. Everything is yours: no accounts required, no analytics, no external service unless you choose to connect one.
+
+---
+
+## Quick start
+
+### Windows (the easy way)
+
+1. Install [Node.js LTS](https://nodejs.org) if it is not already installed.
+2. Double-click **`START-WEBSITE.bat`** in this folder.
+3. The first run installs dependencies; then your browser opens at `http://localhost:5173`.
+4. Leave the black window open while you use the site. Close it (or press `Ctrl+C`) to stop.
+
+### Any platform (terminal)
+
+```bash
 npm install
 npm run dev
 ```
 
-## Features
-- Add moments with photographs, dates, places, categories and stories.
-- Add, search and remove thoughts.
-- Automatic timeline built from your saved moments.
-- Add and complete future goals.
-- Export and import a JSON backup.
-- Photos are stored in browser IndexedDB; text entries are stored in local browser storage.
-- Drag a photo into the upload area or use the Choose photograph button.
+Open the address shown in the terminal (normally `http://localhost:5173`).
 
-## Important
-This is a local-first website. Your entries and photographs stay in this browser on this computer. Export backups regularly. Clearing browser site data can remove local entries and photographs.
+### Production build
+
+```bash
+npm run build      # writes dist/
+npm run preview    # serves dist/ locally
+```
+
+The build is fully static and uses relative asset paths, so it can be hosted at a domain root **or** a sub-path.
+
+---
+
+## Two ways to store your archive
+
+| | Local mode (default) | Cloud mode (Supabase) |
+|---|---|---|
+| Setup | none | free Supabase project + `.env` |
+| Where entries live | this browser (IndexedDB + a localStorage mirror) | your Supabase database |
+| Where photographs live | this browser (IndexedDB) | Supabase Storage |
+| Works on several devices | no | yes |
+| Editing protection | the device itself | sign-in + Row Level Security |
+| Cost | free | within Supabase's free tier for a personal archive (check current limits) |
+
+**Local mode is a complete product, not a demo.** Nothing is uploaded anywhere. The trade-off: clearing browser site data, using a different browser, or using private/incognito windows means a different archive. Export a backup regularly — or connect Supabase.
+
+Switching modes is safe: configure Supabase, then use **Archive → Import a backup** (or **Recover the previous version**) to bring local content into the cloud document.
+
+---
+
+## The visual editor
+
+Press **Edit** (bottom-left, or in the header) to enter Edit Mode. The site stays visible and editable in place — there is no separate dashboard.
+
+- **Canvas** — click any heading, subtitle or paragraph and type. Hover a section for its toolbar: edit, move, duplicate, hide, delete. Drag ⠿ to reorder sections.
+- **Design tab** — site name and subtitle, theme presets, colours, typography (fonts, sizes, scale, line height, letter spacing, alignment, weights), content width, section spacing, radius, borders, shadows, grain, vignette, hover behaviour, animation controls. Changes appear immediately.
+- **Sections tab** — reorder, rename, hide, duplicate or delete sections; edit each page's address (slug) and navigation label.
+- **Archive tab** — albums and photographs, memories, writing, goals, journey chapters, backup tools, unused-file cleanup, sample content.
+- **Footer tab** — footer headline, note, copyright and extra links.
+- **Section settings** (right panel) — heading and description, type-specific options, container width, columns, gap, image aspect, background colour or image, visibility, and (for custom sections) the block editor.
+- **Preview** — hides every editing control and shows exactly what visitors see. Press `Esc` to return.
+- **Save / Discard** — changes are a draft until you save. **Undo/Redo** cover the whole editing session. Leaving with unsaved changes asks first.
+
+Keyboard: `Ctrl/⌘ + S` save · `Ctrl/⌘ + Z` undo · `Ctrl/⌘ + Shift + Z` redo · `Esc` leave preview.
+
+Nothing in the editor is decorative: every control writes to the content document and is stored.
+
+---
+
+## What you can build
+
+**Gallery** — as many albums as you like. Each album has a title, subtitle, description, cover, categories, tags and its own layout (editorial grid, masonry, classic grid, asymmetric collage, full-width). Photographs support captions, dates, locations, alt text, replacement, reordering, bulk selection and deletion. Drag files straight onto the upload area; multiple selection is supported. Fullscreen viewer has keyboard navigation, thumbnails, slideshow and swipe. Large albums render progressively (60 photographs at a time) with lazy-loaded thumbnails.
+
+**Memories** — a memory is a story, not a photo. Title, date, date label, location, category, tags, rich-text story, cover, **as many photographs as it needs**, and optional video. Clicking a memory opens its detail page with the full collection. Everything stays editable; nothing has to be deleted and recreated.
+
+**Thoughts** — long-form writing with a real (small) rich-text toolbar, subtitle, date, category, tags, attached photographs and an editorial reading layout with previous/next navigation. Search and tag filters.
+
+**The Journey** — timeline chapters written by hand: title, subtitle, date, date label, location, description, past/present/future status, photographs and linked memories. Chapters can be reordered. The timeline can also be generated automatically from memories, or show manual chapters plus automatic year-by-year entries.
+
+**Someday** — goals with description, category, target date, priority, progress percentage, completed state and custom order. Progress is summarised at the top of the section. Choose list or card layout.
+
+**Custom sections** — the site is not limited to the built-in sections. Add a section of type *Custom section* and build it from blocks: heading, rich text, image, gallery, video, quote, cards, button, separator, embedded link. Blocks can be added, reordered, duplicated, edited and deleted. Every block and every section has its own layout, width and styling. New sections automatically get a page and a navigation entry — no code required.
+
+**Navigation and footer** — labels, order, visibility and slugs are all editable, and custom sections join the navigation like any other.
+
+---
+
+## Design system
+
+Colour, type, spacing and motion are tokens stored in the document, not in the stylesheet. Four presets (Editorial Noir, Warm Archive, Gallery Paper, Midnight Cinema) are starting points; every token can then be changed individually.
+
+Fonts available: Playfair Display, Fraunces, Cormorant Garamond, Libre Baskerville, DM Sans, Inter and DM Mono (loaded from Google Fonts).
+
+Animation includes page transitions, scroll reveals, image reveals, subtle parallax, hover states, modal transitions and a slideshow. Every animation is switched off when the visitor's system requests **reduced motion** — that accessibility preference is always respected, whatever the site settings say. You can also disable animation for everyone in the Design tab.
+
+---
+
+## Your data, and how not to lose it
+
+### Backups
+
+**Archive → Backup, import and recovery**
+
+- **Full archive (.json)** — every entry **and** every photograph (embedded), restorable on another computer.
+- **Entries only** — a small JSON file of the text content.
+
+### Importing
+
+The importer accepts:
+
+1. a full backup made by this version,
+2. a raw content document,
+3. an old `moments / thoughts / goals / photos` JSON backup from the previous version of THE UNWRITTEN.
+
+You choose **Add to archive** (safe merge, keeps your current design) or **Replace archive** (confirmed first).
+
+### Recovering the previous version
+
+If you used the earlier THE UNWRITTEN, the editor can look through this browser for its data. Because key names varied between versions, entries are recognised **by their shape**, not by a fixed key. The recovery:
+
+- scans `localStorage` for entry-like or photograph-like values,
+- scans other IndexedDB databases for image blobs and data URLs,
+- converts old *moments* into *memories*, keeping every photograph and linking the ones that belonged together,
+- keeps unattached photographs in a **Recovered photographs** album so nothing is lost,
+- preserves thoughts, goals, categories, tags, dates and places,
+- writes a snapshot of everything it found into `localStorage` (`unwritten:legacy-snapshot:*`) before importing,
+- **never deletes or overwrites** old data, and merges by id so running it twice does not duplicate entries.
+
+After recovering, check the Gallery and Memories, then make a full backup. Old browser data is left untouched; clear it yourself once you are satisfied.
+
+### Safety rules built into the app
+
+- Destructive actions (delete section/album/memory/goal/chapter, replace archive, discard changes, delete unused files) always ask for confirmation.
+- Deleting a photograph from an album does not delete the file from the media library.
+- A crash-safe copy of the text document is also kept in `localStorage`.
+- Imports merge by id; existing items are never overwritten by a merge.
+
+---
+
+## Supabase setup (optional, for multi-device)
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor**, paste all of [`supabase/schema.sql`](supabase/schema.sql) and run it. This creates the tables, the public media bucket, the admin allow-list and **Row Level Security** policies.
+3. Create your login in **Authentication → Users → Add user** (set a password; confirm the email if confirmation is enabled).
+4. Make that user an admin:
+
+   ```sql
+   insert into public.unwritten_admins (user_id, email)
+   select id, email from auth.users where email = 'you@example.com'
+   on conflict (user_id) do nothing;
+   ```
+
+5. Copy `.env.example` to `.env` and fill in:
+
+   ```env
+   VITE_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+   VITE_SUPABASE_ANON_KEY=your-public-anon-key
+   ```
+
+6. Restart `npm run dev`. The site now reads published content from Supabase. Use **Owner sign in** to edit.
+
+**Security:** the anon key is public by design; writes are blocked by RLS unless the signed-in user is in `unwritten_admins`. A **service-role key is never used in the frontend** — do not add one to `.env`.
+
+Visitors always see the last saved content. Unauthenticated visitors get a read-only site; the Edit controls are not offered to them.
+
+**Realistic limits:** photographs are compressed to at most 2400px (WebP) and thumbnails to 720px, but a large archive still consumes real storage. Supabase's free tier includes a storage allowance and egress quota that a very large archive can exceed; check your project's current plan limits. Nothing here is unlimited — the app simply keeps files small and loads them lazily.
+
+---
+
+## Deployment
+
+The build is a static bundle — any host works.
+
+**GitHub Pages:** build, then publish the built folder to a `gh-pages` branch:
+
+```bash
+npm run build
+npx gh-pages -d dist
+```
+
+Then choose *Settings → Pages → Source: Deploy from a branch → gh-pages / root*. Routing is hash-based (`/#/s/gallery`), so no 404 rewrites are needed. (If you prefer Actions, add a Pages workflow yourself — this repository's automation token deliberately does not ship one.)
+
+**Netlify / Vercel / Cloudflare Pages:** build command `npm run build`, publish directory `dist`. Add the `VITE_SUPABASE_*` variables in the host's environment settings if you use cloud mode.
+
+**Any web server:** upload the contents of `dist/`.
+
+Keep `.env` out of Git (it is ignored); `.env.example` documents the variables.
+
+---
+
+## Project structure
+
+```
+src/
+  App.jsx                 routing, providers, first-run experience
+  components/
+    common/               buttons, fields, modal, confirm, image, editable text
+    navigation/           header, footer, page header
+    sections/             hero, gallery, memories, thoughts, journey, someday,
+                          blocks + section shell/list renderer
+    media/                photo collection, lightbox
+  features/
+    editor/               editor shell, panels, section settings, block editor,
+                          rich text, image field, managers modal
+    gallery/              album manager + album editor
+    memories/             memory manager + memory editor
+    thoughts/             thought manager + thought editor
+    goals/                goal manager/editor
+    journey/              chapter manager/editor
+    media/                media picker, upload queue, photo manager
+    backup/               backup / import / recovery dialog
+    auth/                 owner sign-in
+  model/                  content schema, factories, selectors, sample content
+  pages/                  home, section, album, memory, thought, not found
+  services/               IndexedDB, media pipeline, storage adapters,
+                          migration, backup, media URL resolution
+  state/                  archive provider, editor provider, toasts, theme
+  styles/                 base, site and editor stylesheets
+  lib/                    router, hooks, formatting, sanitising, ids
+scripts/                  data tests and the jsdom smoke test
+supabase/schema.sql       database, storage and RLS setup
+```
+
+The whole site is one JSON document (`schema: 3`): design tokens, navigation, sections, albums, memories, thoughts, goals and chapters. Photographs are referenced by `mediaId`, keeping the document small and saves fast. Section rendering is data-driven — a new section type needs a schema default and one renderer entry, never a hardcoded page.
+
+---
+
+## Scripts
+
+```bash
+npm run dev       # development server
+npm run build     # production build
+npm run preview   # preview the production build
+npm test          # data-layer tests (schema, migration, merge, selectors)
+npm run smoke     # full app smoke test in jsdom + fake IndexedDB
+npm run check     # build + data tests + smoke test
+```
+
+The smoke test renders the real application, enters Edit Mode, adds a section, applies a theme, saves, opens a content manager, creates an album, reloads the stored document and checks routing — all without a real browser.
+
+---
+
+## Accessibility & performance
+
+- All interactive controls are keyboard reachable with visible focus rings; dialogs close with `Esc` and restore focus.
+- Images have `alt` fields; decorative images are hidden from screen readers.
+- `prefers-reduced-motion` is honoured everywhere, independent of site settings.
+- Photographs are compressed and thumbnailed on upload; grids show thumbnails, the viewer loads full size.
+- Large albums paginate progressively; the media library loads in pages of 48.
+- Images fail gracefully to a calm placeholder instead of a broken-image icon.
+
+---
+
+## Troubleshooting
+
+**The page is blank after copying the folder.** Run `npm install` (or use `START-WEBSITE.bat`).
+
+**My entries disappeared.** You are probably in a different browser or profile, or site data was cleared. Local mode lives in the browser. Restore from a backup, or connect Supabase and keep data in the cloud.
+
+**Photographs are missing but entries survived.** The text document and the media store are separate: a document restored without a full archive backup has no image files. Always use **Full archive** for portability.
+
+**Sign in fails.** Confirm the Supabase URL/anon key are in `.env`, the SQL was run, and your user exists in `unwritten_admins`.
+
+**The editor does not appear in cloud mode.** Sign in as the owner. Visitors intentionally see no editing controls.
+
+**A very large upload is rejected.** Individual files are capped at 40 MB before compression — that is deliberate, to keep browser memory stable. Export and re-import large media in batches if needed.
+
+---
+
+## Notes on this rebuild
+
+This repository previously contained only the project scaffold (`index.html`, `package.json`, README and an empty `npm` file) — no application source was present, so the site was rebuilt as a complete application in the requested architecture, keeping the original identity, the five original sections, the local-first workflow and the START-WEBSITE.bat entry point.
+
+Because the old code could not be inspected directly, the migration layer detects legacy data by shape rather than by hardcoded keys, and never deletes anything. Recover, review, then export a backup.

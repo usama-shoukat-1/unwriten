@@ -1,0 +1,220 @@
+/**
+ * Sample content: a small, clearly-marked set of albums, memories, writing,
+ * goals and timeline chapters. It is added *alongside* the owner's content and
+ * every item carries `sample: true`, so it can be removed in one click without
+ * touching anything real. Images are fetched from /public/sample and ingested
+ * through the normal media pipeline, so they behave exactly like uploads.
+ */
+import { createAlbum, createChapter, createGoal, createMemory, createPhoto, createThought } from './schema.js';
+
+const FILES = [
+  { key: 'hero', path: 'sample/hero.webp' },
+  { key: 'nordic1', path: 'sample/nordic-1.webp' },
+  { key: 'nordic2', path: 'sample/nordic-2.webp' },
+  { key: 'nordic3', path: 'sample/nordic-3.webp' },
+  { key: 'nordic4', path: 'sample/nordic-4.webp' },
+  { key: 'rooms1', path: 'sample/rooms-1.webp' },
+  { key: 'rooms2', path: 'sample/rooms-2.webp' },
+  { key: 'rooms3', path: 'sample/rooms-3.webp' },
+  { key: 'reykjavik', path: 'sample/reykjavik.webp' },
+  { key: 'day', path: 'sample/day.webp' },
+];
+
+export const hasSampleContent = (content) => Boolean(content?.sampleLoaded) || (content?.albums || []).some((album) => album.sample);
+
+async function ingestSamples(adapter, onProgress) {
+  const ids = {};
+  let index = 0;
+  for (const item of FILES) {
+    index += 1;
+    onProgress?.(`Preparing sample photograph ${index} of ${FILES.length}`);
+    try {
+      const response = await fetch(item.path);
+      if (!response.ok) throw new Error(`Missing ${item.path}`);
+      const blob = await response.blob();
+      const file = new File([blob], `${item.key}.webp`, { type: blob.type || 'image/webp' });
+      const record = await adapter.ingestMedia(file, {});
+      ids[item.key] = record.id;
+    } catch {
+      ids[item.key] = null;
+    }
+  }
+  return ids;
+}
+
+export async function createSampleCollections(adapter, onProgress) {
+  const ids = await ingestSamples(adapter, onProgress);
+  const photo = (key, caption, extra = {}) => (ids[key] ? createPhoto({ mediaId: ids[key], caption, ...extra }) : null);
+  const clean = (list) => list.filter(Boolean);
+
+  const nordicPhotos = clean([
+    photo('nordic1', 'First light over the valley', { location: 'Þingvellir', date: '2023-03-12' }),
+    photo('nordic2', 'Ice on the black sand', { location: 'Vík', date: '2023-03-14' }),
+    photo('nordic3', 'A road that went nowhere', { location: 'Route 1', date: '2023-03-15' }),
+    photo('nordic4', 'Snow, then silence', { location: 'Snæfellsnes', date: '2023-03-16' }),
+  ]);
+
+  const roomPhotos = clean([
+    photo('rooms1', 'The reading chair', { location: 'Home', date: '2022-11-02' }),
+    photo('rooms2', 'Morning, unhurried', { location: 'Home', date: '2022-11-09' }),
+    photo('rooms3', 'Letters kept in a drawer', { location: 'Home', date: '2022-12-01' }),
+  ]);
+
+  const albums = [
+    createAlbum({
+      title: 'Northern Light',
+      subtitle: 'Iceland, early spring',
+      description: 'Four days of weather that changed its mind every hour. Photographs from a journey with no itinerary.',
+      categories: ['Landscape', 'Travel'],
+      tags: ['iceland', 'winter', 'road'],
+      photos: nordicPhotos.map((item) => ({ ...item })),
+      coverPhotoId: nordicPhotos[0]?.id || null,
+      layout: 'editorial',
+      sample: true,
+    }),
+    createAlbum({
+      title: 'Quiet Rooms',
+      subtitle: 'Interiors, 2022',
+      description: 'The rooms that held ordinary days. An ongoing study of light inside small spaces.',
+      categories: ['Interiors'],
+      tags: ['home', 'light'],
+      photos: roomPhotos.map((item) => ({ ...item })),
+      coverPhotoId: roomPhotos[0]?.id || null,
+      layout: 'masonry',
+      sample: true,
+    }),
+  ];
+
+  const reykjavikPhotos = clean([
+    photo('reykjavik', 'The window where I wrote', { location: 'Reykjavík' }),
+    ...nordicPhotos.slice(0, 2).map((item) => ({ ...item })),
+  ]);
+
+  const dayPhotos = clean([
+    photo('day', 'Late afternoon, nothing planned', { location: 'Home' }),
+    ...roomPhotos.slice(0, 2).map((item) => ({ ...item })),
+  ]);
+
+  const memories = [
+    createMemory({
+      title: 'The last morning in Reykjavík',
+      date: '2023-03-18',
+      location: 'Reykjavík, Iceland',
+      category: 'Travel',
+      tags: ['iceland', 'departure'],
+      featured: true,
+      description:
+        '<p>We woke before the alarm because the light was doing something strange to the ceiling. The coffee was bad and the sky was the colour of a held breath.</p><p>I have photographs of almost none of it, which is how I know it mattered.</p>',
+      photos: reykjavikPhotos,
+      coverPhotoId: reykjavikPhotos[0]?.id || null,
+      sample: true,
+    }),
+    createMemory({
+      title: 'A day worth remembering',
+      date: '2024-06-09',
+      location: 'Home',
+      category: 'Ordinary days',
+      tags: ['home', 'summer'],
+      description:
+        '<p>No occasion, no plan. Bread, a long walk, a book I did not finish. These are the days the archive is really for — the ones that would leave no trace otherwise.</p>',
+      photos: dayPhotos,
+      coverPhotoId: dayPhotos[0]?.id || null,
+      sample: true,
+    }),
+  ];
+
+  const thoughts = [
+    createThought({
+      title: 'On keeping things that do not fit',
+      subtitle: 'A note about archives',
+      date: '2024-02-11',
+      category: 'Essay',
+      tags: ['memory', 'objects'],
+      body:
+        '<p>Every archive is an argument about what deserves to survive. The trouble is that the things worth keeping are rarely the things that photograph well.</p><p>I keep a folder of bad pictures: a blurred doorway, a hand, a table after everyone left. They are not good photographs. They are evidence.</p><blockquote>An archive is not a museum. It is a garden with a gate left open.</blockquote><p>So the rule here is simple: if it would otherwise be lost, it belongs.</p>',
+      photoIds: ids.rooms3 ? [ids.rooms3] : [],
+      sample: true,
+    }),
+    createThought({
+      title: 'Notes from a quiet winter',
+      date: '2023-01-22',
+      category: 'Notes',
+      tags: ['winter', 'writing'],
+      body:
+        '<p>January is a month for small decisions. Tea instead of coffee. A walk instead of a screen. Keeping the lamp on a little longer than necessary.</p><p>I am trying to write without performing. It is harder than it sounds.</p>',
+      sample: true,
+    }),
+  ];
+
+  const goals = [
+    createGoal({ title: 'Photograph the coastline in winter', category: 'Photography', priority: 'high', targetDate: '2027-01-31', progress: 25, order: 0, sample: true }),
+    createGoal({ title: 'Print the first small book of photographs', category: 'Craft', priority: 'high', progress: 10, order: 1, sample: true }),
+    createGoal({ title: 'Learn to develop film properly', category: 'Craft', priority: 'normal', progress: 0, order: 2, sample: true }),
+    createGoal({ title: 'Walk the whole ridge in one day', category: 'Travel', priority: 'normal', progress: 40, order: 3, sample: true }),
+    createGoal({ title: 'Keep a written page every week', category: 'Writing', priority: 'low', progress: 65, order: 4, sample: true }),
+  ];
+
+  const chapters = [
+    createChapter({
+      title: 'Before the maps',
+      dateLabel: '2016 — 2018',
+      date: '2016',
+      location: 'The town I grew up in',
+      status: 'past',
+      description: 'Years without a camera. Everything here is remembered rather than photographed, which is its own kind of record.',
+      order: 0,
+      sample: true,
+    }),
+    createChapter({
+      title: 'The year of leaving',
+      dateLabel: '2021',
+      date: '2021',
+      location: 'Three cities, one winter',
+      status: 'past',
+      description: 'I learned that a suitcase is a very small archive, and that most of what you leave behind you never notice leaving.',
+      memoryIds: [memories[0].id],
+      photoIds: clean([ids.nordic3, ids.nordic2]).map((item) => item.mediaId),
+      order: 1,
+      sample: true,
+    }),
+    createChapter({
+      title: 'Now',
+      dateLabel: 'Present',
+      location: 'Here',
+      status: 'present',
+      description: 'Building this archive. Keeping the ordinary days, not only the remarkable ones.',
+      memoryIds: [memories[1].id],
+      photoIds: clean([ids.rooms1, ids.day]).map((item) => item.mediaId),
+      order: 2,
+      sample: true,
+    }),
+    createChapter({
+      title: 'The places I have not seen',
+      dateLabel: 'Ahead',
+      status: 'future',
+      description: 'A coastline in winter, a train through the mountains, a room with a desk and nothing to do.',
+      order: 3,
+      sample: true,
+    }),
+  ];
+
+  return { albums, memories, thoughts, goals, chapters, heroImageId: ids.hero || null };
+}
+
+/** Strip every item flagged as sample — nothing else is touched. */
+export function withoutSampleItems(content) {
+  const keep = (item) => !item?.sample;
+  const removedMemoryIds = new Set((content.memories || []).filter((item) => item.sample).map((item) => item.id));
+  return {
+    ...content,
+    albums: (content.albums || []).filter(keep),
+    memories: (content.memories || []).filter(keep),
+    thoughts: (content.thoughts || []).filter(keep),
+    goals: (content.goals || []).filter(keep),
+    chapters: (content.chapters || []).filter(keep).map((chapter) => ({ ...chapter, memoryIds: (chapter.memoryIds || []).filter((id) => !removedMemoryIds.has(id)) })),
+    sections: (content.sections || []).map((section) => {
+      if (section.type !== 'gallery') return section;
+      return { ...section, content: { ...section.content, albumIds: (section.content.albumIds || []).filter((id) => (content.albums || []).some((album) => album.id === id && !album.sample)) } };
+    }),
+  };
+}

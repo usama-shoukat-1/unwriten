@@ -1,0 +1,474 @@
+/**
+ * End-to-end smoke test in a simulated browser (jsdom + fake IndexedDB).
+ *   npm run smoke
+ *
+ * It renders the real app, enters Edit Mode, adds a section, changes the
+ * theme, saves, reopens the archive from storage, and opens content managers.
+ * It is not a substitute for a visual check, but it proves the wiring works.
+ */
+import 'fake-indexeddb/auto';
+import { JSDOM } from 'jsdom';
+
+const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
+  url: 'http://localhost:5173/#/',
+  pretendToBeVisual: true,
+});
+
+const { window } = dom;
+const define = (name, value) => {
+  try {
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  } catch {
+    /* some globals are read-only in Node — leave them alone */
+  }
+};
+
+define('window', window);
+define('document', window.document);
+define('navigator', window.navigator);
+define('location', window.location);
+define('history', window.history);
+define('HTMLElement', window.HTMLElement);
+define('Element', window.Element);
+define('Node', window.Node);
+define('Event', window.Event);
+define('MouseEvent', window.MouseEvent);
+define('KeyboardEvent', window.KeyboardEvent);
+define('CustomEvent', window.CustomEvent);
+define('HashChangeEvent', window.HashChangeEvent || class HashChangeEvent extends window.Event {});
+define('getComputedStyle', window.getComputedStyle.bind(window));
+define('localStorage', window.localStorage);
+define('self', window);
+globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+
+window.matchMedia = (query) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addEventListener() {},
+  removeEventListener() {},
+  addListener() {},
+  removeListener() {},
+  dispatchEvent() {
+    return false;
+  },
+});
+
+class IO {
+  constructor(callback) {
+    this.callback = callback;
+  }
+  observe(target) {
+    this.callback([{ isIntersecting: true, target }], this);
+  }
+  unobserve() {}
+  disconnect() {}
+}
+window.IntersectionObserver = IO;
+define('IntersectionObserver', IO);
+
+window.scrollTo = () => {};
+Element.prototype.scrollIntoView = () => {};
+URL.createObjectURL = () => 'blob:mock-url';
+URL.revokeObjectURL = () => {};
+window.URL.createObjectURL = URL.createObjectURL;
+window.URL.revokeObjectURL = URL.revokeObjectURL;
+const { readFile } = await import('node:fs/promises');
+const { resolve: resolvePath } = await import('node:path');
+
+define('fetch', async (input) => {
+  const url = String(input);
+  try {
+    const file = resolvePath('public', url.replace(/^\.?\//, ''));
+    const buffer = await readFile(file);
+    return new Response(buffer, { status: 200, headers: { 'content-type': url.endsWith('.webp') ? 'image/webp' : 'application/octet-stream' } });
+  } catch {
+    return new Response('', { status: 404 });
+  }
+});
+
+// jsdom has no canvas pipeline; provide a deterministic stand-in so image
+// compression and thumbnailing can be exercised end to end.
+define('createImageBitmap', async () => ({ width: 1200, height: 1500, close() {} }));
+class FakeOffscreenCanvas {
+  constructor(width, height) {
+    this.width = width;
+    this.height = height;
+  }
+  getContext() {
+    return { drawImage() {}, imageSmoothingQuality: 'high' };
+  }
+  convertToBlob({ type } = {}) {
+    return Promise.resolve(new Blob(['fake-image-bytes'], { type: type || 'image/webp' }));
+  }
+}
+define('OffscreenCanvas', FakeOffscreenCanvas);
+window.fetch = globalThis.fetch;
+
+const errors = [];
+window.addEventListener('error', (event) => errors.push(event.error || event.message));
+const originalError = console.error;
+console.error = (...args) => {
+  const text = args.map(String).join(' ');
+  if (text.includes('not wrapped in act')) return; // harmless in this harness
+  errors.push(text);
+  originalError(...args);
+};
+
+let passed = 0;
+let failed = 0;
+const results = [];
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitFor(label, predicate, timeout = 8000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    try {
+      const value = predicate();
+      if (value) return value;
+    } catch {
+      /* keep waiting */
+    }
+    await sleep(40);
+  }
+  const snapshot = {
+    modals: [...document.querySelectorAll('.modal-title')].map((node) => node.textContent),
+    mediaTiles: document.querySelectorAll('.media-tile').length,
+    emptiness: [...document.querySelectorAll('.empty-title')].map((node) => node.textContent),
+    buttons: [...document.querySelectorAll('.modal-panel button')].map((node) => node.textContent.trim()).slice(0, 14),
+  };
+  throw new Error(`Timed out waiting for: ${label} :: ${JSON.stringify(snapshot)}`);
+}
+
+function check(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    results.push(`  ✓ ${name}`);
+  } catch (error) {
+    failed += 1;
+    results.push(`  ✗ ${name}\n      ${error.message}`);
+  }
+}
+
+const byText = (selector, text) =>
+  [...document.querySelectorAll(selector)].find((node) => (node.textContent || '').trim().toLowerCase().includes(text.toLowerCase()));
+
+const click = async (node) => {
+  if (!node) throw new Error('Cannot click a missing element');
+  node.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+  await sleep(120);
+};
+
+const typeInto = async (input, value) => {
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  setter.call(input, value);
+  input.dispatchEvent(new window.Event('input', { bubbles: true }));
+  await sleep(60);
+};
+
+/* ------------------------------------------------------------------ */
+
+/** Put fake media records straight into IndexedDB (no canvas in jsdom). */
+async function seedMedia(ids) {
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open('unwritten-archive', 1);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains('content')) database.createObjectStore('content');
+      if (!database.objectStoreNames.contains('media')) database.createObjectStore('media', { keyPath: 'id' });
+      if (!database.objectStoreNames.contains('meta')) database.createObjectStore('meta');
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('media', 'readwrite');
+    ids.forEach((id) => {
+      tx.objectStore('media').put({
+        id,
+        name: `${id}.webp`,
+        type: 'image/webp',
+        kind: 'image',
+        width: 1200,
+        height: 1500,
+        size: 2048,
+        createdAt: new Date().toISOString(),
+        blob: new Blob(['x'], { type: 'image/webp' }),
+        thumb: new Blob(['x'], { type: 'image/webp' }),
+      });
+    });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+const { createRoot } = await import('react-dom/client');
+const React = await import('react');
+const { App } = await import('../src/App.jsx');
+const { normalizeContent } = await import('../src/model/schema.js');
+
+const root = createRoot(document.getElementById('root'));
+root.render(React.createElement(App));
+
+console.log('Smoke test: THE UNWRITTEN\n');
+
+try {
+  await waitFor('archive to open', () => document.body.textContent.includes('THE UNWRITTEN'));
+  check('site renders after loading from storage', () => {
+    if (!document.querySelector('.site-header')) throw new Error('header missing');
+    if (!document.querySelector('.site-main')) throw new Error('main missing');
+  });
+
+  await waitFor('welcome overlay', () => byText('button', 'Start editing'));
+  check('first run shows the welcome overlay', () => {
+    if (!document.querySelector('.welcome-panel')) throw new Error('welcome panel missing');
+  });
+
+  await click(byText('button', 'Start editing'));
+  await waitFor('editor bar', () => document.querySelector('.editor-bar'));
+  check('Edit Mode opens the visual editor', () => {
+    if (!document.querySelector('.editor-sidebar')) throw new Error('sidebar missing');
+    if (!document.querySelector('.editor-tabs')) throw new Error('tabs missing');
+  });
+  check('sections are editable on the canvas', () => {
+    const bars = document.querySelectorAll('.section-edit-bar');
+    if (bars.length < 5) throw new Error(`expected section toolbars, found ${bars.length}`);
+  });
+
+  // Add a custom section through the Sections panel
+  await click(byText('.editor-tab', 'Sections'));
+  await waitFor('sections panel', () => byText('h3', 'Sections'));
+  const countBefore = document.querySelectorAll('[data-section-id]').length;
+  await click(byText('.editor-panel button', '+ Add'));
+  await waitFor('add section sheet', () => byText('.add-section-label', 'Custom section'));
+  await click(byText('.add-section-card', 'Custom section'));
+  await sleep(200);
+  check('a custom section can be added', () => {
+    const countAfter = document.querySelectorAll('[data-section-id]').length;
+    if (countAfter !== countBefore + 1) throw new Error(`section count ${countBefore} → ${countAfter}`);
+  });
+
+  // Undo / redo
+  await click(document.querySelector('[aria-label="Undo (Ctrl+Z)"]'));
+  await sleep(150);
+  check('undo removes the section again', () => {
+    const count = document.querySelectorAll('[data-section-id]').length;
+    if (count !== countBefore) throw new Error(`expected ${countBefore}, found ${count}`);
+  });
+  await click(document.querySelector('[aria-label="Redo (Ctrl+Shift+Z)"]'));
+  await sleep(150);
+  check('redo restores it', () => {
+    const count = document.querySelectorAll('[data-section-id]').length;
+    if (count !== countBefore + 1) throw new Error(`expected ${countBefore + 1}, found ${count}`);
+  });
+
+  // Theme preset
+  await click(byText('.editor-tab', 'Design'));
+  await waitFor('design panel', () => byText('.preset-label', 'Gallery Paper'));
+  await click(byText('.preset-label', 'Gallery Paper'));
+  await sleep(200);
+  check('theme presets change live design tokens', () => {
+    const bg = document.documentElement.style.getPropertyValue('--bg');
+    if (bg.trim().toLowerCase() !== '#f4f1ea') throw new Error(`--bg is ${bg}`);
+  });
+
+  // Home page live preview reflects inline text edits
+  const headline = document.querySelector('.hero-title');
+  check('hero headline is editable inline', () => {
+    if (!headline) throw new Error('hero headline missing');
+    const editable = document.querySelector('.hero-title textarea, textarea.hero-title');
+    if (!editable) throw new Error('inline input not rendered for the headline');
+  });
+
+  // Save
+  await click(byText('.editor-bar-right button', 'Save'));
+  await waitFor('saved state', () => document.body.textContent.includes('All changes saved'), 9000);
+  check('save persists the draft', () => {
+    const mirror = JSON.parse(localStorage.getItem('unwritten:content-mirror') || 'null');
+    if (!mirror) throw new Error('no local mirror written');
+    if (mirror.sections.length !== countBefore + 1) throw new Error('saved sections do not match the editor');
+    if (mirror.site.theme.colors.bg !== '#f4f1ea') throw new Error('theme was not persisted');
+  });
+
+  // Preview mode
+  await click(byText('.editor-bar-right button', 'Preview'));
+  await sleep(200);
+  check('preview hides every editing control', () => {
+    if (document.querySelector('.editor-sidebar')) throw new Error('sidebar still visible in preview');
+    if (document.querySelector('.section-edit-bar')) throw new Error('section toolbars still visible in preview');
+    if (!document.querySelector('.site-header')) throw new Error('site header missing in preview');
+  });
+  await click(byText('.editor-bar button', 'Back to editing'));
+  await sleep(200);
+  check('leaving preview returns to editing', () => {
+    if (!document.querySelector('.editor-sidebar')) throw new Error('sidebar did not return');
+  });
+
+  // Content managers
+  await click(byText('.editor-tab', 'Archive'));
+  await waitFor('archive panel', () => byText('.manager-launch-row', 'Albums & photographs'));
+  await click(byText('.manager-launch-row', 'Albums & photographs'));
+  await waitFor('album manager', () => byText('button', '+ New album'));
+  await click(byText('button', '+ New album'));
+  await waitFor('album editor', () => document.querySelector('.modal-title'));
+  const titleInput = document.querySelector('.modal-panel .input');
+  await typeInto(titleInput, 'Smoke test album');
+  await sleep(150);
+  check('albums can be created and titled', () => {
+    const text = document.querySelector('.modal-panel')?.textContent || '';
+    if (!text.includes('Smoke test album')) throw new Error('album title did not update');
+  });
+  await click(byText('.modal-foot button', 'Done'));
+  await sleep(200);
+
+  await click(byText('.editor-bar-right button', 'Save'));
+  await waitFor('second save', () => document.body.textContent.includes('All changes saved'), 9000);
+  check('albums are persisted with the document', () => {
+    const mirror = JSON.parse(localStorage.getItem('unwritten:content-mirror') || 'null');
+    if (!mirror.albums.some((album) => album.title === 'Smoke test album')) throw new Error('album missing from saved document');
+  });
+
+  // A memory can hold several photographs
+  await seedMedia(['md_smoke_1', 'md_smoke_2', 'md_smoke_3']);
+  await waitFor('memories manager link', () => byText('.manager-launch-row', 'Memories'));
+  await click(byText('.manager-launch-row', 'Memories'));
+  await waitFor('memory manager', () => byText('button', '+ New memory'));
+  await click(byText('button', '+ New memory'));
+  await waitFor('memory editor', () => byText('button', 'From library'));
+  await click(byText('button', 'From library'));
+  await waitFor('media picker tiles', () => document.querySelectorAll('.media-tile').length >= 2);
+  const tiles = [...document.querySelectorAll('.media-tile')];
+  await click(tiles[0]);
+  await click(tiles[1]);
+  await click(byText('.media-picker-foot button', 'photographs'));
+  await sleep(300);
+  check('a memory can hold multiple photographs', () => {
+    const panels = [...document.querySelectorAll('.modal-panel')];
+    const editor = panels.find((panel) => /Photographs \(2\)/.test(panel.textContent || ''));
+    if (!editor) throw new Error(`photograph count not updated: ${panels.map((panel) => (panel.textContent || '').slice(0, 60)).join(' | ')}`);
+  });
+  // Close every open dialog (memory editor, then the manager).
+  for (const doneButton of [...document.querySelectorAll('.modal-foot button')].filter((node) => node.textContent.trim() === 'Done')) {
+    await click(doneButton);
+  }
+  await sleep(250);
+
+  await click(byText('.editor-bar-right button', 'Save'));
+  await waitFor('third save', () => document.body.textContent.includes('All changes saved'), 9000);
+  check('multi-photograph memories are stored', () => {
+    const mirror = JSON.parse(localStorage.getItem('unwritten:content-mirror') || 'null');
+    const memory = mirror.memories.find((item) => item.photos.length >= 2);
+    if (!memory) throw new Error('no memory with two photographs in the saved document');
+  });
+
+  // Sample content runs the real import pipeline (fetch → compress → store)
+  await click(byText('.editor-tab', 'Archive'));
+  await waitFor('sample button', () => byText('button', 'Add sample content'));
+  await click(byText('button', 'Add sample content'));
+  await sleep(2500);
+  check('sample content is ingested through the media pipeline', () => {
+    const text = document.body.textContent || '';
+    if (!text.includes('Sample content added')) throw new Error('sample content was not added');
+  });
+  await click(byText('.editor-bar-right button', 'Save'));
+  await waitFor('save after sample', () => document.body.textContent.includes('All changes saved'), 12000);
+  check('sample albums and memories are stored with real photographs', () => {
+    const mirror = JSON.parse(localStorage.getItem('unwritten:content-mirror') || 'null');
+    const album = mirror.albums.find((item) => item.sample && item.photos.length >= 3);
+    if (!album) throw new Error('no sample album with photographs');
+    if (!album.photos.every((photo) => photo.mediaId)) throw new Error('sample photographs have no media ids');
+  });
+
+  // Every content manager opens without errors
+  for (const label of ['Albums & photographs', 'Memories', 'Thoughts', 'Someday goals', 'Journey chapters']) {
+    await click(byText('.manager-launch-row', label));
+    await waitFor(`manager: ${label}`, () => document.querySelector('.modal-panel .modal-title'));
+    check(`manager opens: ${label}`, () => {
+      const title = document.querySelector('.modal-panel .modal-title')?.textContent || '';
+      if (!title) throw new Error('empty manager title');
+    });
+    await click(document.querySelector('.modal-close'));
+    await sleep(180);
+  }
+
+  // Backup dialog
+  await click(byText('button', 'Open backup tools'));
+  await waitFor('backup dialog', () => document.querySelector('.modal-panel .modal-title'));
+  check('backup tools open', () => {
+    const text = document.querySelector('.modal-panel')?.textContent || '';
+    if (!/backup/i.test(text)) throw new Error('backup dialog content missing');
+  });
+  await click(document.querySelector('.modal-close'));
+  await sleep(180);
+
+  // Section settings drawer
+  await click([...document.querySelectorAll('[data-role="section-toolbar"] .section-edit-action')].find((node) => node.textContent.trim() === 'Edit'));
+  await waitFor('section settings drawer', () => document.querySelector('aside.settings-drawer'));
+  check('section settings open with layout and background controls', () => {
+    const text = document.querySelector('aside.settings-drawer')?.textContent || '';
+    if (!/Background|Layout|Container|Spacing/.test(text)) throw new Error(`settings content unexpected: ${text.slice(0, 120)}`);
+  });
+  await click(document.querySelector('[aria-label="Close settings"]'));
+  await sleep(200);
+
+  // Exit editing and navigate
+  await click(byText('.editor-bar-right button', 'Done'));
+  await waitFor('editor closed', () => !document.querySelector('.editor-bar'));
+  check('leaving Edit Mode returns the public site', () => {
+    if (!document.querySelector('.site-header')) throw new Error('header did not come back');
+    if (document.querySelector('.editor-sidebar')) throw new Error('sidebar still mounted');
+  });
+
+  window.location.hash = '#/s/gallery';
+  window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+  await sleep(300);
+  check('section pages route correctly', () => {
+    const title = document.querySelector('.page-title');
+    if (!title) throw new Error('no page header');
+  });
+  check('the new album appears in the gallery', () => {
+    if (!document.body.textContent.includes('Smoke test album')) throw new Error('album not rendered');
+  });
+
+  window.location.hash = '#/';
+  window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+  await sleep(200);
+  check('home renders the hero again', () => {
+    if (!document.querySelector('.hero')) throw new Error('hero missing');
+  });
+
+  // Persistence across a reload, reading IndexedDB directly (mirror removed)
+  const saved = JSON.parse(localStorage.getItem('unwritten:content-mirror'));
+  root.unmount();
+  localStorage.removeItem('unwritten:content-mirror');
+  const { createLocalAdapter } = await import('../src/services/localAdapter.js');
+  const { getMediaRecord } = await import('../src/services/media.js');
+  const fresh = createLocalAdapter();
+  const reloadedRaw = await fresh.loadContent();
+  const reloaded = normalizeContent(reloadedRaw.content);
+  check('the document reloads from IndexedDB without the localStorage mirror', () => {
+    if (reloadedRaw.source !== 'indexeddb') throw new Error(`content came from ${reloadedRaw.source}`);
+    if (reloaded.sections.length !== saved.sections.length) throw new Error('section mismatch');
+    if (!reloaded.albums.some((album) => album.title === 'Smoke test album')) throw new Error('album lost on reload');
+  });
+  const record = await getMediaRecord(saved.albums.find((album) => album.sample)?.photos?.[0]?.mediaId);
+  check('photographs reload from IndexedDB as blobs', () => {
+    if (!record) throw new Error('media record missing');
+    if (!record.blob) throw new Error('media record has no blob');
+    if (!record.thumb) throw new Error('media record has no thumbnail');
+  });
+} catch (error) {
+  failed += 1;
+  results.push(`  ✗ fatal: ${error.message}\n      ${(error.stack || '').split('\n').slice(1, 4).join('\n      ')}`);
+}
+
+console.log(results.join('\n'));
+if (errors.length) {
+  console.log('\nRuntime errors captured:');
+  errors.slice(0, 12).forEach((error) => console.log(`  · ${String(error).slice(0, 400)}`));
+}
+console.log(`\n${passed} passed, ${failed} failed${errors.length ? `, ${errors.length} runtime error(s)` : ''}.`);
+process.exit(failed || errors.length ? 1 : 0);
