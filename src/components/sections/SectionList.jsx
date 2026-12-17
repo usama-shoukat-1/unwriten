@@ -8,7 +8,7 @@ export function SectionList({ sections, content, pageMode = false }) {
 
   if (!sections.length) {
     return (
-      <div className="container" style={{ paddingBlock: 120 }}>
+      <div className="container" style={{ paddingBlock: 'calc(var(--section-pad) + 40px)' }}>
         <div className="empty-state">
           <h3 className="empty-title">This page has no sections yet</h3>
           <p className="empty-message">Enter Edit Mode and add a section to begin.</p>

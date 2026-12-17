@@ -105,7 +105,11 @@ Colour, type, spacing and motion are tokens stored in the document, not in the s
 
 Fonts available: Playfair Display, Fraunces, Cormorant Garamond, Libre Baskerville, DM Sans, Inter and DM Mono (loaded from Google Fonts).
 
-Animation includes page transitions, scroll reveals, image reveals, subtle parallax, hover states, modal transitions and a slideshow. Every animation is switched off when the visitor's system requests **reduced motion** — that accessibility preference is always respected, whatever the site settings say. You can also disable animation for everyone in the Design tab.
+Animation is written in CSS, not shipped as a library: a staggered hero entrance, scroll-triggered section and heading reveals, portrait fade-ins, a slow drift on hero and background photographs, image zoom on hover, navigation underline sweeps, page transitions, modal and viewer transitions and a slideshow. Intensity is adjustable (subtle / balanced / cinematic).
+
+**Nothing depends on animation to be readable.** Content is visible by default; it is hidden for a reveal only after the app has confirmed that `IntersectionObserver` exists, and reveals trigger on any intersection (never a percentage of a very tall section). With reduced motion, a missing observer or JavaScript that fails, the archive simply renders in its final state.
+
+The default rhythm is compact — 80px between sections on desktop, scaled down on phones — and the Design panel's *Space between sections* slider changes the real distance. Documents saved before this revision are tightened once (128 → 80) the first time they load; nothing else in them changes.
 
 ---
 
@@ -250,7 +254,7 @@ npm run smoke     # full app smoke test in jsdom + fake IndexedDB
 npm run check     # build + data tests + smoke test
 ```
 
-`npm test` covers the data layer (20 assertions: schema normalisation, legacy shapes, merge safety, selectors). `npm run smoke` drives the real application in jsdom with a fake IndexedDB (31 checks): rendering, Edit Mode, adding and undoing a section, live theming, inline headlines, saving, preview, every content manager, albums, a multi-photograph memory, the sample-content media pipeline, routing and a reload straight from IndexedDB. Neither needs a browser, and both run in CI-friendly Node.
+`npm test` covers the data layer (22 assertions: schema normalisation, legacy shapes, merge safety, selectors, the one-time rhythm revision). `npm run smoke` drives the real application in jsdom with a fake IndexedDB (37 checks): rendering, Edit Mode, adding and undoing a section, live theming, inline headlines, saving, preview, every content manager, albums, a multi-photograph memory, the sample-content media pipeline, routing, a reload straight from IndexedDB and a render with no `IntersectionObserver` at all. Neither needs a browser, and both run in CI-friendly Node.
 
 ---
 
@@ -259,6 +263,8 @@ npm run check     # build + data tests + smoke test
 - All interactive controls are keyboard reachable with visible focus rings; dialogs close with `Esc` and restore focus.
 - Images have `alt` fields; decorative images are hidden from screen readers.
 - `prefers-reduced-motion` is honoured everywhere, independent of site settings.
+- Scroll reveals are opt-in and never required: with no observer or no JavaScript the page renders fully visible.
+- Empty sections are designed, not blank: a plate explains what belongs there and, in Edit Mode, opens the matching manager.
 - Photographs are compressed and thumbnailed on upload; grids show thumbnails, the viewer loads full size.
 - Large albums paginate progressively; the media library loads in pages of 48.
 - Images fail gracefully to a calm placeholder instead of a broken-image icon.

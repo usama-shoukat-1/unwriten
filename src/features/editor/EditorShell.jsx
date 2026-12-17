@@ -9,6 +9,7 @@ import { DataPanel } from './panels/DataPanel.jsx';
 import { SectionSettings } from './SectionSettings.jsx';
 import { AddSectionSheet } from './AddSectionSheet.jsx';
 import { DataToolsModal } from '../backup/DataToolsModal.jsx';
+import { ManagerModal } from './ManagerModal.jsx';
 
 const TABS = [
   { id: 'design', label: 'Design' },
@@ -19,7 +20,7 @@ const TABS = [
 
 export function EditorShell() {
   const editor = useEditor();
-  const { dirty, saving, editing, preview, panelTab, setPanelTab, sidebarOpen, setSidebarOpen, selectedSectionId, save, closeEditing, undo, redo, canUndo, canRedo, discard, setPreview, setAddTarget } = editor;
+  const { dirty, saving, editing, preview, panelTab, setPanelTab, sidebarOpen, setSidebarOpen, selectedSectionId, save, closeEditing, undo, redo, canUndo, canRedo, discard, setPreview, setAddTarget, manager, closeManager } = editor;
   const { content, isCloud, user, adapter } = useArchive();
   const [tools, setTools] = useState(false);
 
@@ -124,6 +125,7 @@ export function EditorShell() {
       )}
 
       <AddSectionSheet />
+      {manager ? <ManagerModal kind={manager} onClose={closeManager} /> : null}
       <DataToolsModal open={tools} onClose={() => setTools(false)} />
     </>
   );

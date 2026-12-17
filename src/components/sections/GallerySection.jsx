@@ -5,9 +5,10 @@ import { Link } from '../../lib/router.jsx';
 import { useEditor } from '../../state/EditorProvider.jsx';
 import { albumCoverPhoto, albumCategories, filterAlbums } from '../../model/selectors.js';
 import { formatCount } from '../../lib/format.js';
+import { SectionEmpty } from '../common/SectionEmpty.jsx';
 
 export function GallerySection({ section, content, hideHeader = false }) {
-  const { editing } = useEditor();
+  const { editing, openManager } = useEditor();
   const [category, setCategory] = useState('');
   const [query, setQuery] = useState('');
   const showFilters = section.content.showFilters !== false;
@@ -65,13 +66,28 @@ export function GallerySection({ section, content, hideHeader = false }) {
       ) : null}
 
       {albums.length === 0 ? (
-        <div className="section-empty">
-          {allScoped.length === 0
-            ? editing
-              ? 'No albums yet. Open “Manage albums” in the section panel to add photographs.'
-              : 'The first album is still being assembled.'
-            : 'No albums match this filter.'}
-        </div>
+        allScoped.length === 0 ? (
+          <SectionEmpty
+            eyebrow="Gallery"
+            title="An empty wall, waiting."
+            message="Albums gather photographs around a place, a person or a stretch of time. One album with ten pictures is enough to begin."
+            action={
+              editing ? (
+                <button type="button" className="btn btn-sm btn-primary" onClick={() => openManager('albums')}>
+                  Add your first album
+                </button>
+              ) : null
+            }
+            hint={editing ? 'Photographs are added in the album editor — drag a whole folder in at once.' : null}
+          />
+        ) : (
+          <div className="section-empty">
+            No albums match this filter.{' '}
+            <button type="button" className="text-link" onClick={() => { setCategory(''); setQuery(''); }}>
+              Clear filter
+            </button>
+          </div>
+        )
       ) : (
         <div className="album-grid" style={{ '--cols': section.layout.columns || 3, '--grid-gap': `${section.layout.gap || 28}px`, '--aspect': section.layout.aspect || '4 / 5' }}>
           {albums.map((album, index) => {

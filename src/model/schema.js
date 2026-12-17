@@ -88,7 +88,7 @@ export const DEFAULT_THEME = {
   layout: {
     maxWidth: 1180,
     textWidth: 660,
-    sectionSpace: 128,
+    sectionSpace: 80,
     gutter: 28,
     radius: 2,
     imageRadius: 2,
@@ -326,6 +326,7 @@ export function defaultSectionContent(type) {
         secondaryImageId: null,
         ctaLabel: 'Enter the archive',
         ctaTarget: '',
+        showCta: true,
         showScrollHint: true,
         height: 'tall',
         layout: 'split',
@@ -534,6 +535,16 @@ export function normalizeContent(raw) {
     for (const key of ['display', 'body', 'mono']) {
       if (!FONT_IDS.includes(content.site.theme.fonts[key])) content.site.theme.fonts[key] = base.site.theme.fonts[key];
     }
+  }
+  // Design revision 2 (2025): the original default rhythm measured 128px
+  // between sections, which made long archives feel endless. Documents saved
+  // before this revision are tightened once; the owner can loosen it again with
+  // the Design panel slider. Content itself is never touched.
+  const revision = Number(content.meta?.designRevision) || 0;
+  if (revision < 2) {
+    const layout = content.site.theme.layout;
+    if (Number(layout.sectionSpace) >= 100) layout.sectionSpace = Math.round(Number(layout.sectionSpace) * 0.625);
+    content.meta.designRevision = 2;
   }
   content.sections = asArray(raw.sections).map(normalizeSection);
   if (!content.sections.length) content.sections = defaultSections();

@@ -3,6 +3,7 @@ import { SectionRenderer } from './SectionRenderer.jsx';
 import { Img } from '../common/Img.jsx';
 import { useEditor } from '../../state/EditorProvider.jsx';
 import { SECTION_TYPES } from '../../model/schema.js';
+import { sectionIsEmpty } from '../../model/selectors.js';
 import { useInView, useParallax } from '../../lib/hooks.js';
 import { IconButton } from '../common/controls.jsx';
 
@@ -16,11 +17,16 @@ export function SectionShell({ section, content, sortable, pageMode = false }) {
   const isActive = selectedSectionId === section.id;
   const hidden = section.visible === false;
   const motion = content?.site?.theme?.motion || {};
-  const [revealRef, inView] = useInView({ once: true, threshold: 0.08 });
+  // threshold 0 (not a ratio): a section taller than the viewport would never
+  // reach an 8% intersection and would stay invisible forever.
+  const [revealRef, inView] = useInView({ once: true, threshold: 0, rootMargin: '0px 0px -10% 0px' });
   const parallaxRef = useParallax(0.06, Boolean(section.background?.type === 'image' && motion.enabled && motion.parallax));
 
   const width = section.layout?.width || 'wide';
   const containerClass = width === 'full' ? 'container-full' : width === 'narrow' ? 'container-narrow' : 'container';
+  // The hero paints its own full-bleed background and its own container; adding
+  // another padded container here made it narrower and pushed the page down.
+  const contentClass = section.type === 'hero' ? 'section-bleed' : containerClass;
 
   const bgStyle = useMemo(() => {
     const bg = section.background || {};
@@ -31,11 +37,15 @@ export function SectionShell({ section, content, sortable, pageMode = false }) {
   if (hidden && !editing) return null;
 
   const sectionBlend = section.type === 'hero' ? ' section-hero' : '';
+  const empty = sectionIsEmpty(section, content);
+  // In the visitor's view an empty section shows only the designed plate, so
+  // the page stays short and the plate reads as the section's own introduction.
+  const quietEmpty = empty && !(editing && !preview);
 
   return (
     <section
       id={`section-${section.slug}`}
-      className={`section section-${section.type} ${section.layout?.paddingTop === 0 ? 'section-tight' : ''} ${hidden ? 'is-section-hidden' : ''} ${isActive ? 'is-selected-section' : ''} ${sectionBlend}`}
+      className={`section section-${section.type} ${empty ? 'is-empty' : ''} ${quietEmpty ? 'is-empty-quiet' : ''} ${section.layout?.paddingTop === 0 ? 'section-tight' : ''} ${hidden ? 'is-section-hidden' : ''} ${isActive ? 'is-selected-section' : ''} ${sectionBlend}`}
       data-section-id={section.id}
       style={bgStyle}
     >
@@ -71,7 +81,7 @@ export function SectionShell({ section, content, sortable, pageMode = false }) {
 
       <div
         ref={revealRef}
-        className={`${containerClass} ${section.layout?.align === 'center' ? 'align-center' : ''} ${motion.reveal === false ? '' : 'reveal'} ${inView || editing || motion.reveal === false ? 'is-in' : ''}`}
+        className={`${contentClass} ${section.layout?.align === 'center' ? 'align-center' : ''} ${section.type === 'hero' || motion.reveal === false ? '' : 'reveal'} ${inView || editing || motion.reveal === false ? 'is-in' : ''}`}
         {...(sortable?.row || {})}
         onClick={editing && !preview ? () => setSelectedSectionId(section.id) : undefined}
         style={editing && !preview ? { cursor: 'default' } : undefined}

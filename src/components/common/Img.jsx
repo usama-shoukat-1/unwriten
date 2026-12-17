@@ -22,11 +22,12 @@ export function Img({
   style,
   ...rest
 }) {
-  const [ref, inView] = useInView({ rootMargin: '400px 0px', once: true });
+  const [ref, inView] = useInView({ rootMargin: '500px 0px', once: true, threshold: 0 });
   const [src, setSrc] = useState(null);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const mounted = useRef(true);
+  const imageRef = useRef(null);
   const shouldLoad = priority || inView;
 
   useEffect(() => {
@@ -59,6 +60,13 @@ export function Img({
     };
   }, [mediaId, url, shouldLoad, thumb]);
 
+  // A cached image can finish decoding before React attaches onLoad; in that
+  // case the element is opaque forever. Check completion whenever src changes.
+  useEffect(() => {
+    const node = imageRef.current;
+    if (node && node.complete && node.naturalWidth > 0) setLoaded(true);
+  }, [src]);
+
   const wrapperStyle = {
     ...(ratio ? { aspectRatio: ratio } : null),
     ...style,
@@ -76,6 +84,7 @@ export function Img({
     >
       {src && !failed ? (
         <img
+          ref={imageRef}
           src={src}
           alt={alt}
           loading={priority ? 'eager' : 'lazy'}

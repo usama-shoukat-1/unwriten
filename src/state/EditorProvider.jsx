@@ -44,6 +44,7 @@ export function EditorProvider({ children }) {
   const [addTarget, setAddTarget] = useState(null); // index where a new section will go
   const [panelTab, setPanelTab] = useState('design');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [manager, setManager] = useState(null); // content manager opened from the canvas
   const [mediaRequest, setMediaRequest] = useState(null);
 
   const draftRef = useRef(null);
@@ -105,6 +106,7 @@ export function EditorProvider({ children }) {
       }
       setEditing(false);
       setPreview(false);
+      setManager(null);
       setDraftState(null);
       draftRef.current = null;
       setDirty(false);
@@ -350,6 +352,12 @@ export function EditorProvider({ children }) {
 
   /* ---------------- misc ---------------- */
 
+  const openManager = useCallback((kind) => {
+    setManager(kind);
+  }, []);
+
+  const closeManager = useCallback(() => setManager(null), []);
+
   const viewContent = editing || preview ? draft : content;
 
   const setDraft = useCallback((next, options) => update(() => next, options), [update]);
@@ -442,13 +450,16 @@ export function EditorProvider({ children }) {
       pickMedia,
       pickImage,
       resolveMediaRequest,
+      manager,
+      openManager,
+      closeManager,
     }),
     [
       editing, preview, draft, viewContent, dirty, saving, past.length, future.length, selectedSectionId, panelTab,
       sidebarOpen, addTarget, mediaRequest, adapter, startEditing, closeEditing, save, discard, undo, redo,
       update, setDraft, patchSite, setTheme, patchSection, patchSectionContent, addSection, duplicateSection,
       deleteSection, moveSection, reorderSections, shiftSection, toggleSectionVisible, updateCollection,
-      upsertItem, removeItem, pickMedia, pickImage, resolveMediaRequest,
+      upsertItem, removeItem, pickMedia, pickImage, resolveMediaRequest, manager, openManager, closeManager,
     ],
   );
 

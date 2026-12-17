@@ -84,7 +84,7 @@ export function DesignPanel() {
       <Disclosure title="Layout & spacing">
         <Slider label="Content width" value={theme.layout.maxWidth} min={880} max={1600} step={20} suffix="px" onChange={layout('maxWidth')} />
         <Slider label="Reading column" value={theme.layout.textWidth} min={480} max={900} step={10} suffix="px" onChange={layout('textWidth')} />
-        <Slider label="Space between sections" value={theme.layout.sectionSpace} min={40} max={260} step={4} suffix="px" onChange={layout('sectionSpace')} />
+        <Slider label="Space between sections" value={theme.layout.sectionSpace} min={36} max={180} step={4} suffix="px" onChange={layout('sectionSpace')} />
         <Slider label="Page gutter" value={theme.layout.gutter} min={16} max={72} step={2} suffix="px" onChange={layout('gutter')} />
         <Slider label="Corner radius" value={theme.layout.radius} min={0} max={24} step={1} suffix="px" onChange={layout('radius')} />
         <Slider label="Image radius" value={theme.layout.imageRadius} min={0} max={28} step={1} suffix="px" onChange={layout('imageRadius')} />

@@ -54,6 +54,7 @@ export function SectionSettings() {
             <TextArea label="Subheadline" rows={3} value={c.subheadline} onChange={(subheadline) => patchContent({ subheadline })} />
             <TextInput label="Button label" value={c.ctaLabel} onChange={(ctaLabel) => patchContent({ ctaLabel })} />
             <TextInput label="Button target" value={c.ctaTarget} onChange={(ctaTarget) => patchContent({ ctaTarget })} hint="A section slug such as “memories”, or a full URL. Leave blank to link to the next section." />
+            <Toggle label="Show the button" checked={c.showCta !== false} onChange={(showCta) => patchContent({ showCta })} />
             <ImageField label="Hero photograph" value={c.imageId} onChange={(imageId) => patchContent({ imageId })} ratio="4 / 5" />
             <Segmented
               label="Layout"

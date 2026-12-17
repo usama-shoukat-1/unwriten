@@ -5,9 +5,10 @@ import { Link } from '../../lib/router.jsx';
 import { useEditor } from '../../state/EditorProvider.jsx';
 import { autoChaptersFromMemories, chapterPhotos, sortedChapters } from '../../model/selectors.js';
 import { formatDate } from '../../lib/format.js';
+import { SectionEmpty } from '../common/SectionEmpty.jsx';
 
 export function JourneySection({ section, content, hideHeader = false }) {
-  const { editing } = useEditor();
+  const { editing, openManager } = useEditor();
   const [orientation, setOrientation] = useState(section.content.orientation || 'vertical');
   const mode = section.content.source || 'manual';
 
@@ -56,11 +57,19 @@ export function JourneySection({ section, content, hideHeader = false }) {
       />
 
       {ordered.length === 0 ? (
-        <div className="section-empty">
-          {editing
-            ? 'No chapters yet. Add them by hand, or switch the section to automatic entries built from your memories.'
-            : 'The timeline is still unfolding.'}
-        </div>
+        <SectionEmpty
+          eyebrow="Journey"
+          title="The timeline is still unfolding."
+          message="Chapters mark turning points in order — a move, a year, a person — each with its own dates, places and photographs."
+          action={
+            editing ? (
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => openManager('chapters')}>
+                Add the first chapter
+              </button>
+            ) : null
+          }
+          hint={editing ? 'Or switch this section to automatic entries built from your memories.' : null}
+        />
       ) : orientation === 'horizontal' ? (
         <div className="timeline-horizontal">
           {ordered.map((chapter) => (

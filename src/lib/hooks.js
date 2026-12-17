@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 /** Reveal-on-scroll. Falls back to visible when IntersectionObserver is absent. */
-export function useInView({ threshold = 0.15, rootMargin = '0px 0px -8% 0px', once = true } = {}) {
+export function useInView({ threshold = 0, rootMargin = '0px 0px -6% 0px', once = true } = {}) {
   const ref = useRef(null);
   const [inView, setInView] = useState(false);
   useEffect(() => {

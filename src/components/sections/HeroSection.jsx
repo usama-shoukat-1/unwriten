@@ -37,6 +37,51 @@ export function HeroSection({ section, content }) {
     if (id) patchSectionContent(section.id, { imageId: id });
   };
 
+  const nextOnPage = useMemo(
+    () => content.sections.find((item) => item.id !== section.id && item.visible !== false) || null,
+    [content.sections, section.id],
+  );
+
+  const scrollOn = () => {
+    if (!nextOnPage) return;
+    const node = document.getElementById(`section-${nextOnPage.slug}`);
+    if (node) node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const indexSections = useMemo(
+    () => content.sections.filter((item) => item.type !== 'hero' && item.visible !== false).slice(0, 5),
+    [content.sections],
+  );
+
+  const countFor = (type) => {
+    if (type === 'gallery') return content.albums.length;
+    if (type === 'memories') return content.memories.length;
+    if (type === 'thoughts') return content.thoughts.length;
+    if (type === 'journey') return content.chapters.length;
+    if (type === 'someday') return content.goals.length;
+    return '';
+  };
+
+  const showIndex = layout !== 'center' && !c.imageId && indexSections.length > 0;
+
+  const heroIndex = showIndex ? (
+    <aside className="hero-index" aria-label="Inside this archive">
+      <p className="hero-index-title">Inside the archive</p>
+      <ul className="hero-index-list">
+        {indexSections.map((item, position) => (
+          <li key={item.id}>
+            <Link to={`/s/${item.slug}`} className="hero-index-row">
+              <span className="hero-index-num">{String(position + 1).padStart(2, '0')}</span>
+              <span className="hero-index-label">{item.navLabel || item.title || item.slug}</span>
+              <span className="hero-index-count">{countFor(item.type)}</span>
+              <span className="hero-index-arrow" aria-hidden="true">→</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  ) : null;
+
   const meta = (
     <div className="hero-meta">
       <span>{content.albums.length} albums</span>
@@ -52,23 +97,35 @@ export function HeroSection({ section, content }) {
       <Editable as="h1" className="hero-title" value={c.headline} onChange={patch('headline')} editing={editing} placeholder="Your opening line" />
       <Editable as="p" className="hero-sub" value={c.subheadline} onChange={patch('subheadline')} editing={editing} multiline placeholder="One or two sentences about this archive…" />
       <div className="hero-actions">
-        {editing || c.ctaLabel ? (
-          <Editable as="span" className="text-link" value={c.ctaLabel} onChange={patch('ctaLabel')} editing={editing} placeholder="Button label (optional)" />
-        ) : null}
-        {!editing ? (
-          /^https?:\/\//.test(target) ? (
-            <a className="btn btn-outline" href={target} target="_blank" rel="noopener noreferrer">
-              {c.ctaLabel || 'Enter the archive'} →
-            </a>
-          ) : (
-            <Link className="btn btn-outline" to={target}>
-              {c.ctaLabel || 'Enter the archive'} →
-            </Link>
+        {editing ? (
+          c.showCta === false ? null : (
+            <Editable
+              as="span"
+              className="text-link hero-cta-edit"
+              value={c.ctaLabel}
+              onChange={patch('ctaLabel')}
+              editing
+              placeholder="Button label"
+            />
           )
-        ) : null}
-        <Link className="link-underline small muted" to={nextTarget(content, section)}>
-          Scroll to explore
-        </Link>
+        ) : c.showCta === false ? null : /^https?:\/\//.test(target) ? (
+          <a className="btn btn-outline" href={target} target="_blank" rel="noopener noreferrer">
+            {c.ctaLabel || 'Enter the archive'} →
+          </a>
+        ) : (
+          <Link className="btn btn-outline" to={target}>
+            {c.ctaLabel || 'Enter the archive'} →
+          </Link>
+        )}
+        {nextOnPage ? (
+          <button type="button" className="link-underline small muted scroll-link" onClick={scrollOn}>
+            Scroll to explore
+          </button>
+        ) : (
+          <Link className="link-underline small muted" to={nextTarget(content, section)}>
+            Scroll to explore
+          </Link>
+        )}
       </div>
       {meta}
     </div>
@@ -101,8 +158,9 @@ export function HeroSection({ section, content }) {
   return (
     <section className={`${heroClass} section`} id={`section-${section.slug}`} data-section>
       <div className="container">
-        <div className={`hero-grid ${!c.imageId && !editing ? 'no-media' : ''}`}>
+        <div className={`hero-grid ${!c.imageId && !editing && !showIndex ? 'no-media' : ''}`}>
           {copy}
+          {layout !== 'center' && !c.imageId && !editing ? heroIndex : null}
           {layout !== 'center' && (c.imageId || editing) ? (
             <div className="hero-media">
               {c.imageId || editing ? (

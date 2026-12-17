@@ -6,9 +6,10 @@ import { useEditor } from '../../state/EditorProvider.jsx';
 import { memoryCoverPhoto, sortedMemories } from '../../model/selectors.js';
 import { formatDate } from '../../lib/format.js';
 import { truncate } from '../../lib/format.js';
+import { SectionEmpty } from '../common/SectionEmpty.jsx';
 
 export function MemoriesSection({ section, content, hideHeader = false }) {
-  const { editing } = useEditor();
+  const { editing, openManager } = useEditor();
   const [category, setCategory] = useState('');
   const variant = section.content.variant || 'grid';
   const limit = Number(section.content.limit) || 0;
@@ -52,11 +53,28 @@ export function MemoriesSection({ section, content, hideHeader = false }) {
       ) : null}
 
       {shown.length === 0 ? (
-        <div className="section-empty">
-          {editing
-            ? 'No memories yet. Open “Manage memories” in the section panel — each one can hold a whole collection of photographs.'
-            : 'The first memory is still being written.'}
-        </div>
+        content.memories.length === 0 ? (
+          <SectionEmpty
+            eyebrow="Memories"
+            title="No memories written yet."
+            message="A memory is a story with its own photographs, a date and a place. The first one can be a single afternoon."
+            action={
+              editing ? (
+                <button type="button" className="btn btn-sm btn-primary" onClick={() => openManager('memories')}>
+                  Write your first memory
+                </button>
+              ) : null
+            }
+            hint={editing ? 'Each memory can hold as many photographs as the day deserves.' : null}
+          />
+        ) : (
+          <div className="section-empty">
+            Nothing in this view.{' '}
+            <button type="button" className="text-link" onClick={() => setCategory('')}>
+              Show all memories
+            </button>
+          </div>
+        )
       ) : variant === 'list' ? (
         <div className="memory-list">
           {shown.map((memory) => {
@@ -83,11 +101,16 @@ export function MemoriesSection({ section, content, hideHeader = false }) {
           className="memory-grid"
           style={{ '--cols': section.layout.columns || 3, '--grid-gap': `${section.layout.gap || 30}px`, '--aspect': section.layout.aspect || '4 / 3' }}
         >
-          {shown.map((memory) => {
+          {shown.map((memory, index) => {
             const cover = memoryCoverPhoto(memory);
             const featured = section.content.showFeatured !== false && memory.featured;
             return (
-              <Link key={memory.id} to={`/memories/${memory.id}`} className={`memory-card ${featured ? 'is-featured' : ''}`}>
+              <Link
+                key={memory.id}
+                to={`/memories/${memory.id}`}
+                className={`memory-card ${featured ? 'is-featured' : ''}`}
+                style={{ '--reveal-delay': `${Math.min(index, 8) * 55}ms` }}
+              >
                 {cover ? (
                   <Img mediaId={cover.mediaId} url={cover.url} alt={memory.title} sizes="(max-width: 640px) 100vw, 50vw" />
                 ) : (

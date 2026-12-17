@@ -135,6 +135,33 @@ export const totalPhotos = (content) =>
   (content.albums || []).reduce((sum, album) => sum + (album.photos?.length || 0), 0) +
   (content.memories || []).reduce((sum, memory) => sum + (memory.photos?.length || 0), 0);
 
+/**
+ * True when a section has nothing to show yet. Used for tighter spacing and
+ * the designed empty state, never to hide the section itself.
+ */
+export function sectionIsEmpty(section, content) {
+  if (!section || !content) return false;
+  switch (section.type) {
+    case 'gallery':
+      return !(content.albums || []).some((album) => album.visible !== false);
+    case 'memories':
+      return !(content.memories || []).length;
+    case 'thoughts':
+      return !(content.thoughts || []).length;
+    case 'journey': {
+      const automatic = section.content?.source === 'auto' || section.content?.source === 'both';
+      if (automatic && (content.memories || []).length) return false;
+      return !(content.chapters || []).length;
+    }
+    case 'someday':
+      return !(content.goals || []).length;
+    case 'blocks':
+      return !(section.content?.blocks || []).length;
+    default:
+      return false;
+  }
+}
+
 /** Slug of the first section of a given type, with a safe fallback. */
 export const sectionSlugFor = (content, type, fallback = '') => {
   const section = (content?.sections || []).find((item) => item.type === type && item.visible !== false) || (content?.sections || []).find((item) => item.type === type);

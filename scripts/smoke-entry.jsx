@@ -226,12 +226,34 @@ try {
   check('first run shows the welcome overlay', () => {
     if (!document.querySelector('.welcome-panel')) throw new Error('welcome panel missing');
   });
+  check('scroll reveals are opt-in, not required for visibility', () => {
+    if (document.documentElement.dataset.reveal !== 'on') throw new Error('reveal flag was not enabled');
+  });
+  check('an image-less hero shows the archive index', () => {
+    const index = document.querySelector('.hero-index');
+    if (!index) throw new Error('hero index missing');
+    if (index.querySelectorAll('.hero-index-row').length < 3) throw new Error('hero index has too few entries');
+  });
+  check('empty sections collapse to a compact intro, not a heading plus a blank', () => {
+    const quiet = document.querySelectorAll('.section.is-empty-quiet');
+    if (quiet.length < 4) throw new Error(`expected compact empty sections, found ${quiet.length}`);
+  });
+  check('empty sections show a designed empty state', () => {
+    const plates = document.querySelectorAll('.empty-plate');
+    if (plates.length < 4) throw new Error(`expected at least 4 empty plates, found ${plates.length}`);
+    const text = [...plates].map((plate) => plate.textContent).join(' ');
+    if (!/album/i.test(text) || !/memory/i.test(text)) throw new Error('empty states do not explain their content');
+  });
 
   await click(byText('button', 'Start editing'));
   await waitFor('editor bar', () => document.querySelector('.editor-bar'));
   check('Edit Mode opens the visual editor', () => {
     if (!document.querySelector('.editor-sidebar')) throw new Error('sidebar missing');
     if (!document.querySelector('.editor-tabs')) throw new Error('tabs missing');
+  });
+  check('editing shows the real section headings again', () => {
+    const quiet = document.querySelectorAll('.section.is-empty-quiet');
+    if (quiet.length) throw new Error(`${quiet.length} sections are still in visitor empty mode`);
   });
   check('sections are editable on the canvas', () => {
     const bars = document.querySelectorAll('.section-edit-bar');
@@ -460,6 +482,23 @@ try {
     if (!record.blob) throw new Error('media record has no blob');
     if (!record.thumb) throw new Error('media record has no thumbnail');
   });
+
+  // No IntersectionObserver (an old browser, or a failed polyfill): the page
+  // must still show its content, and must not opt in to hidden reveals.
+  delete globalThis.IntersectionObserver;
+  delete window.IntersectionObserver;
+  document.getElementById('root').innerHTML = '';
+  const fallbackRoot = createRoot(document.getElementById('root'));
+  fallbackRoot.render(React.createElement(App));
+  await waitFor('fallback render', () => document.querySelector('.site-main .section'));
+  check('without IntersectionObserver the site still renders visibly', () => {
+    if (document.documentElement.dataset.reveal) throw new Error('reveal opt-in should stay off without an observer');
+    const sections = document.querySelectorAll('.site-main .section');
+    if (!sections.length) throw new Error('no sections rendered');
+    if (!document.querySelector('.hero-title')) throw new Error('hero missing');
+    if (document.body.textContent.includes('Something went wrong')) throw new Error('error boundary was triggered');
+  });
+  fallbackRoot.unmount();
 } catch (error) {
   failed += 1;
   results.push(`  ✗ fatal: ${error.message}\n      ${(error.stack || '').split('\n').slice(1, 4).join('\n      ')}`);

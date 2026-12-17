@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { ArchiveProvider, useArchive } from './state/ArchiveProvider.jsx';
 import { ToastProvider } from './state/ToastProvider.jsx';
 import { ConfirmProvider } from './components/common/ConfirmProvider.jsx';
@@ -74,6 +74,17 @@ function Site() {
   useEffect(() => {
     document.documentElement.dataset.preview = preview ? 'true' : 'false';
   }, [preview]);
+
+  // Scroll reveals are opt-in: only hide content once we know the observer
+  // exists. Without JavaScript, or with reduced motion, everything is visible.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    root.dataset.reveal = 'on';
+    return () => {
+      delete root.dataset.reveal;
+    };
+  }, []);
 
   const site = content?.site;
 

@@ -17,7 +17,11 @@ export function parseHash(hash) {
 
 export function navigate(to, { replace = false } = {}) {
   const target = `#${to.startsWith('/') ? to : `/${to}`}`;
-  if (window.location.hash === target) return;
+  if (window.location.hash === target) {
+    // Already here: behave like "home" — return to the top of the page.
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
   if (replace) {
     const url = `${window.location.pathname}${window.location.search}${target}`;
     window.history.replaceState(null, '', url);

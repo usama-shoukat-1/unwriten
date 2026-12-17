@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Img } from '../common/Img.jsx';
 import { Editable } from '../common/Editable.jsx';
 import { MaybeHeader } from './SectionHeader.jsx';
+import { SectionEmpty } from '../common/SectionEmpty.jsx';
 import { Link } from '../../lib/router.jsx';
 import { useEditor } from '../../state/EditorProvider.jsx';
 import { resolveMediaUrl } from '../../services/mediaUrls.js';
@@ -260,16 +261,23 @@ export function BlocksSection({ section, content, hideHeader = false }) {
     return (
       <>
         <MaybeHeader show={hideHeader} section={section} />
-        <div className="section-empty">
-        {editing ? 'This section is empty. Add a block from the section panel.' : 'This page is still being assembled.'}
-        {editing ? (
-          <div style={{ marginTop: 16 }}>
-            <button type="button" className="btn btn-sm" onClick={() => patchSectionContent(section.id, { blocks: [{ id: `bl_${Date.now()}`, type: 'text', text: 'Write something…', width: 'text' }] })}>
-              Add the first block
-            </button>
-            </div>
-          ) : null}
-        </div>
+        <SectionEmpty
+          eyebrow="Page"
+          title="This page is waiting."
+          message="Compose it from text, photographs, a quote, a video or cards — one block at a time, in any order."
+          action={
+            editing ? (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => patchSectionContent(section.id, { blocks: [{ id: `bl_${Date.now()}`, type: 'text', text: 'Write something…', width: 'text' }] })}
+              >
+                Add the first block
+              </button>
+            ) : null
+          }
+          hint={editing ? 'More blocks can be added from the section settings panel.' : null}
+        />
       </>
     );
   }

@@ -3,9 +3,10 @@ import { MaybeHeader } from './SectionHeader.jsx';
 import { useEditor } from '../../state/EditorProvider.jsx';
 import { goalStats, sortedGoals } from '../../model/selectors.js';
 import { formatDate } from '../../lib/format.js';
+import { SectionEmpty } from '../common/SectionEmpty.jsx';
 
 export function SomedaySection({ section, content, hideHeader = false }) {
-  const { editing, updateCollection } = useEditor();
+  const { editing, updateCollection, openManager } = useEditor();
   const [filter, setFilter] = useState('all');
   const variant = section.content.variant || 'list';
   const showProgress = section.content.showProgress !== false;
@@ -59,17 +60,32 @@ export function SomedaySection({ section, content, hideHeader = false }) {
       ) : null}
 
       {filtered.length === 0 ? (
-        <div className="section-empty">
-          {stats.total === 0
-            ? editing
-              ? 'Nothing on the list yet. Open “Manage goals” to add the things you still intend to do.'
-              : 'The list is still being written.'
-            : 'Nothing in this view.'}
-        </div>
+        stats.total === 0 ? (
+          <SectionEmpty
+            eyebrow="Someday"
+            title="Nothing on the list yet."
+            message="The things you still intend to do — with a target date, a priority and a little visible progress."
+            action={
+              editing ? (
+                <button type="button" className="btn btn-sm btn-primary" onClick={() => openManager('goals')}>
+                  Add the first goal
+                </button>
+              ) : null
+            }
+            hint={editing ? 'Completion is tracked here; completed goals stay, folded away.' : null}
+          />
+        ) : (
+          <div className="section-empty">
+            Nothing in this view.{' '}
+            <button type="button" className="text-link" onClick={() => setFilter('all')}>
+              Show everything
+            </button>
+          </div>
+        )
       ) : variant === 'cards' ? (
         <div className="goal-cards">
-          {filtered.map((goal) => (
-            <article key={goal.id} className={`goal-card ${goal.completed ? 'is-done' : ''}`}>
+          {filtered.map((goal, index) => (
+            <article key={goal.id} className={`goal-card ${goal.completed ? 'is-done' : ''}`} style={{ '--reveal-delay': `${Math.min(index, 8) * 55}ms` }}>
               <div className="row-between">
                 <span className={`priority-dot priority-${goal.priority || 'normal'}`} aria-label={`${goal.priority || 'normal'} priority`} />
                 {editing ? (

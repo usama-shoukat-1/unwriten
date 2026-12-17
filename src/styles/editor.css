@@ -1210,7 +1210,7 @@ html[data-preview='true'] .section { outline: none !important; }
 
 .album-toolbar .chip:disabled { opacity: 0.55; cursor: default; }
 
-.reading { padding-top: 132px; padding-bottom: 70px; }
+.reading { padding-top: 122px; padding-bottom: 56px; }
 
 .reading-cover { margin-top: 34px; }
 .reading-body { text-align: var(--align, left); }

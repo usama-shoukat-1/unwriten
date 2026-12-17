@@ -236,4 +236,20 @@ await test('normalising a photo keeps legacy url references', () => {
   assert.equal(content.memories[0].photos[0].url, 'https://example.com/a.jpg');
 });
 
+
+await test('the default section rhythm is compact', () => {
+  const content = defaultContent();
+  assert.equal(content.site.theme.layout.sectionSpace, 80);
+});
+
+await test('older documents are tightened once, not repeatedly', () => {
+  const legacy = normalizeContent({ schema: 3, site: { theme: { layout: { sectionSpace: 128 } } } });
+  assert.equal(legacy.site.theme.layout.sectionSpace, 80);
+  assert.equal(legacy.meta.designRevision, 2);
+  const again = normalizeContent(legacy);
+  assert.equal(again.site.theme.layout.sectionSpace, 80);
+  const relaxed = normalizeContent({ meta: { designRevision: 2 }, site: { theme: { layout: { sectionSpace: 160 } } } });
+  assert.equal(relaxed.site.theme.layout.sectionSpace, 160);
+});
+
 console.log(`\n${passed} checks passed${process.exitCode ? ' — with failures' : ''}.`);

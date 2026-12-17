@@ -36,7 +36,7 @@ export function PhotoCollection({
             className="photo"
             onClick={() => onOpen?.(index)}
             aria-label={photo.caption || photo.alt || `Open photograph ${index + 1}`}
-            style={{ cursor: onOpen ? 'zoom-in' : 'default' }}
+            style={{ cursor: onOpen ? 'zoom-in' : 'default', '--reveal-delay': `${Math.min(index, 9) * 45}ms` }}
           >
             <Img
               mediaId={photo.mediaId}

@@ -5,9 +5,10 @@ import { Link } from '../../lib/router.jsx';
 import { useEditor } from '../../state/EditorProvider.jsx';
 import { sortedThoughts, thoughtExcerpt } from '../../model/selectors.js';
 import { formatDate } from '../../lib/format.js';
+import { SectionEmpty } from '../common/SectionEmpty.jsx';
 
 export function ThoughtsSection({ section, content, hideHeader = false }) {
-  const { editing } = useEditor();
+  const { editing, openManager } = useEditor();
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState('');
   const limit = Number(section.content.limit) || 0;
@@ -65,13 +66,28 @@ export function ThoughtsSection({ section, content, hideHeader = false }) {
       ) : null}
 
       {thoughts.length === 0 ? (
-        <div className="section-empty">
-          {content.thoughts.length === 0
-            ? editing
-              ? 'Nothing written yet. Open “Manage writing” to add the first entry.'
-              : 'Nothing written here yet.'
-            : 'No entries match this filter.'}
-        </div>
+        content.thoughts.length === 0 ? (
+          <SectionEmpty
+            eyebrow="Writing"
+            title="The page is blank."
+            message="Long-form entries live here — an observation, a letter you never sent, a note about an ordinary week."
+            action={
+              editing ? (
+                <button type="button" className="btn btn-sm btn-primary" onClick={() => openManager('thoughts')}>
+                  Write the first entry
+                </button>
+              ) : null
+            }
+            hint={editing ? 'Entries can carry a subtitle, a date, tags and photographs.' : null}
+          />
+        ) : (
+          <div className="section-empty">
+            No entries match this filter.{' '}
+            <button type="button" className="text-link" onClick={() => { setQuery(''); setTag(''); }}>
+              Clear filter
+            </button>
+          </div>
+        )
       ) : variant === 'list' ? (
         <div className="memory-list">
           {thoughts.map((thought) => (
@@ -90,7 +106,12 @@ export function ThoughtsSection({ section, content, hideHeader = false }) {
       ) : (
         <div className="thought-list">
           {thoughts.map((thought, index) => (
-            <Link key={thought.id} to={`/thoughts/${thought.id}`} className="thought-item">
+            <Link
+              key={thought.id}
+              to={`/thoughts/${thought.id}`}
+              className="thought-item"
+              style={{ '--reveal-delay': `${Math.min(index, 8) * 55}ms` }}
+            >
               <span className="thought-index">{String(index + 1).padStart(2, '0')}</span>
               <span className="thought-main">
                 <span className="thought-date">
