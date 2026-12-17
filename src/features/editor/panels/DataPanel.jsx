@@ -8,7 +8,8 @@ import { ManagerModal } from '../ManagerModal.jsx';
 import { DataToolsModal } from '../../backup/DataToolsModal.jsx';
 import { collectOrphans } from '../../../services/media.js';
 import { formatBytes, formatCount } from '../../../lib/format.js';
-import { createSampleCollections, hasSampleContent, withoutSampleItems } from '../../../model/sample.js';
+import { hasSampleContent, withoutSampleItems } from '../../../model/sample.js';
+import { loadSampleContent } from '../../../services/samples.js';
 
 export function DataPanel() {
   const { adapter, isCloud, storageLabel, content } = useArchive();
@@ -104,20 +105,7 @@ export function DataPanel() {
               onClick={async () => {
                 setBusy('sample');
                 try {
-                  const sample = await createSampleCollections(adapter, (label) => toast.info(label, { timeout: 1600 }));
-                  editor.update((c) => ({
-                    ...c,
-                    albums: [...c.albums, ...sample.albums],
-                    memories: [...c.memories, ...sample.memories],
-                    thoughts: [...c.thoughts, ...sample.thoughts],
-                    goals: [...c.goals, ...sample.goals],
-                    chapters: [...c.chapters, ...sample.chapters],
-                    sections: c.sections.map((section) =>
-                      section.type === 'hero' && !section.content.imageId
-                        ? { ...section, content: { ...section.content, imageId: sample.heroImageId } }
-                        : section,
-                    ),
-                  }));
+                  await loadSampleContent(editor, adapter, (label) => toast.info(label, { timeout: 1600 }));
                   toast.success('Sample content added. Remove it any time.');
                 } catch (error) {
                   toast.error(error.message || 'Could not load sample content.');

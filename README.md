@@ -24,6 +24,16 @@ npm run dev
 
 Open the address shown in the terminal (normally `http://localhost:5173`).
 
+### First run
+
+The first visit offers three ways in:
+
+- **Start editing** — an empty archive that is yours from the first word.
+- **Start with sample content** — a small example archive (photographs included) that shows the design at work; remove it in one click later.
+- **Import or recover old data** — bring in an old backup or data from the previous version of this site.
+
+Nothing is written to storage until you press **Save** in the editor, so looking around costs nothing.
+
 ### Production build
 
 ```bash
@@ -240,7 +250,7 @@ npm run smoke     # full app smoke test in jsdom + fake IndexedDB
 npm run check     # build + data tests + smoke test
 ```
 
-The smoke test renders the real application, enters Edit Mode, adds a section, applies a theme, saves, opens a content manager, creates an album, reloads the stored document and checks routing — all without a real browser.
+`npm test` covers the data layer (20 assertions: schema normalisation, legacy shapes, merge safety, selectors). `npm run smoke` drives the real application in jsdom with a fake IndexedDB (31 checks): rendering, Edit Mode, adding and undoing a section, live theming, inline headlines, saving, preview, every content manager, albums, a multi-photograph memory, the sample-content media pipeline, routing and a reload straight from IndexedDB. Neither needs a browser, and both run in CI-friendly Node.
 
 ---
 

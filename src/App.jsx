@@ -17,8 +17,11 @@ import { MediaPickerModal } from './features/media/MediaPickerModal.jsx';
 import { SignInModal } from './features/auth/SignInModal.jsx';
 import { DataToolsModal } from './features/backup/DataToolsModal.jsx';
 import { normalizeContent, defaultContent } from './model/schema.js';
+import { useToast } from './state/ToastProvider.jsx';
+import { loadSampleContent } from './services/samples.js';
 import { applyTheme } from './state/theme.js';
 import { Spinner } from './components/common/controls.jsx';
+import { ErrorBoundary } from './components/common/ErrorBoundary.jsx';
 
 function ScrollProgress() {
   const [progress, setProgress] = useState(0);
@@ -46,6 +49,7 @@ function Site() {
   const archive = useArchive();
   const { content, status, error, reload, canEdit, isCloud, user, setContent } = archive;
   const editor = useEditor();
+  const toast = useToast();
   const { viewContent, editing, preview } = editor;
   const route = useRoute();
   const [signInOpen, setSignInOpen] = useState(false);
@@ -180,6 +184,22 @@ function Site() {
               <button
                 type="button"
                 className="btn btn-outline"
+                onClick={async () => {
+                  setWelcomeVisible(false);
+                  editor.startEditing();
+                  try {
+                    await loadSampleContent(editor, archive.adapter, (label) => toast.info(label, { timeout: 1600 }));
+                    toast.success('Sample content added. Remove it any time from the Archive panel.');
+                  } catch (error) {
+                    toast.error(error.message || 'Sample content could not be loaded. You can still start from an empty archive.');
+                  }
+                }}
+              >
+                Start with sample content
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline"
                 onClick={() => {
                   setWelcomeVisible(false);
                   setDataToolsOpen(true);
@@ -216,7 +236,9 @@ export function App() {
       <ToastProvider>
         <ConfirmProvider>
           <EditorProvider>
-            <Site />
+            <ErrorBoundary>
+              <Site />
+            </ErrorBoundary>
           </EditorProvider>
         </ConfirmProvider>
       </ToastProvider>
