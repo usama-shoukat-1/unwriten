@@ -3,7 +3,9 @@
  * goals and timeline chapters. It is added *alongside* the owner's content and
  * every item carries `sample: true`, so it can be removed in one click without
  * touching anything real. Images are fetched from /public/sample and ingested
- * through the normal media pipeline, so they behave exactly like uploads.
+ * through the normal media pipeline, so they behave exactly like uploads —
+ * except that their records reference the existing file in public/sample/
+ * rather than writing a duplicate into public/images/.
  */
 import { createAlbum, createChapter, createGoal, createMemory, createPhoto, createThought } from './schema.js';
 
@@ -33,7 +35,9 @@ async function ingestSamples(adapter, onProgress) {
       if (!response.ok) throw new Error(`Missing ${item.path}`);
       const blob = await response.blob();
       const file = new File([blob], `${item.key}.webp`, { type: blob.type || 'image/webp' });
-      const record = await adapter.ingestMedia(file, {});
+      // The sample files already live in public/sample/. Point the record at
+      // them instead of copying them into public/images/.
+      const record = await adapter.ingestMedia(file, { preferredPath: item.path, persistToDisk: false });
       ids[item.key] = record.id;
     } catch {
       ids[item.key] = null;

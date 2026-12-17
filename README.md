@@ -51,12 +51,37 @@ The build is fully static and uses relative asset paths, so it can be hosted at 
 |---|---|---|
 | Setup | none | free Supabase project + `.env` |
 | Where entries live | this browser (IndexedDB + a localStorage mirror) | your Supabase database |
-| Where photographs live | this browser (IndexedDB) | Supabase Storage |
+| Where photographs live | `public/images/` on your disk (relative paths) | Supabase Storage |
 | Works on several devices | no | yes |
 | Editing protection | the device itself | sign-in + Row Level Security |
 | Cost | free | within Supabase's free tier for a personal archive (check current limits) |
 
 **Local mode is a complete product, not a demo.** Nothing is uploaded anywhere. The trade-off: clearing browser site data, using a different browser, or using private/incognito windows means a different archive. Export a backup regularly — or connect Supabase.
+
+### Where photographs live
+
+Every photograph you add is compressed to WebP in the browser (2400px long edge, plus a 720px thumbnail) and then **written into `public/images/` in this project**:
+
+```
+public/images/northern-light-mxri0a1-4f9c2e.webp        ← the photograph
+public/images/northern-light-mxri0a1-4f9c2e-thumb.webp  ← the grid thumbnail
+```
+
+The site document stores that file as a **relative path** (`images/northern-light-…webp`), which is what the pages render, so the same path works on localhost, at a domain root, under a GitHub Pages sub-path, and in `dist/`.
+
+How it works, plainly:
+
+- A browser running a static site cannot create files by itself. The upload used to end up in IndexedDB only — which is why nothing appeared in the project folder.
+- `scripts/local-images-plugin.mjs` adds a tiny endpoint (`POST /api/images`) to the Vite dev server and to `vite preview`. It writes the compressed file to `public/images/`, refuses anything that is not a real image (magic-byte check), sanitises the file name, and can delete a file again (`DELETE /api/images/<file>`).
+- `src/services/localImages.js` is the browser side. If the endpoint is not there, it quietly returns nothing and the app keeps working exactly as before.
+- The media record (`id`, `path`, `thumbPath`, dimensions) is stored with your content in IndexedDB, so the reference survives a refresh; the bytes on disk survive a dev-server restart, a rebuild and a `git push`.
+- `npm run build` copies `public/` into `dist/`, so `dist/images/…` ships with the site.
+- Removing a photograph permanently from **Archive → storage cleanup** also deletes its file, so `public/images/` does not collect orphans.
+- Backups include the relative paths; restoring one reuses the file already in the folder instead of duplicating it.
+
+**Commit `public/images/` with the rest of the project** — it is not ignored, and that is what keeps the photographs under git.
+
+If you open `dist/index.html` from a USB stick, or deploy to GitHub Pages, there is no server to write to: uploads then stay in the browser (IndexedDB) and the upload toast says so. The archive still works; only new files cannot be added to the folder remotely. Add photographs while running `npm run dev`, then rebuild.
 
 Switching modes is safe: configure Supabase, then use **Archive → Import a backup** (or **Recover the previous version**) to bring local content into the cloud document.
 
@@ -235,11 +260,14 @@ src/
   state/                  archive provider, editor provider, toasts, theme
   styles/                 base, site and editor stylesheets
   lib/                    router, hooks, formatting, sanitising, ids
-scripts/                  data tests and the jsdom smoke test
+public/images/            photographs written by the dev server (committed)
+public/sample/            the example photographs shipped with the app
+scripts/                  data/layout/image tests, local image endpoint,
+                          jsdom smoke test
 supabase/schema.sql       database, storage and RLS setup
 ```
 
-The whole site is one JSON document (`schema: 3`): design tokens, navigation, sections, albums, memories, thoughts, goals and chapters. Photographs are referenced by `mediaId`, keeping the document small and saves fast. Section rendering is data-driven — a new section type needs a schema default and one renderer entry, never a hardcoded page.
+The whole site is one JSON document (`schema: 3`): design tokens, navigation, sections, albums, memories, thoughts, goals and chapters. Photographs are referenced by `mediaId`; each media id resolves to a relative file path in `public/images/` (or to the blob in IndexedDB / Supabase Storage in the other modes), keeping the document small and saves fast. Section rendering is data-driven — a new section type needs a schema default and one renderer entry, never a hardcoded page.
 
 ---
 
@@ -251,11 +279,12 @@ npm run build     # production build
 npm run preview   # preview the production build
 npm test          # data-layer tests (schema, migration, merge, selectors)
 npm run layout    # editor layout guards (drawer flex/scroll contract)
+npm run images    # local image endpoint tests (writing, sniffing, deleting)
 npm run smoke     # full app smoke test in jsdom + fake IndexedDB
-npm run check     # build + data tests + layout guards + smoke test
+npm run check     # build + data tests + layout guards + image tests + smoke
 ```
 
-`npm test` covers the data layer (23 assertions: schema normalisation, legacy shapes, merge safety, selectors, count pluralisation, the one-time rhythm revision). `npm run layout` guards the editor's drawer CSS contract (9 assertions: the settings body is a scrolling flex column with `min-height: 0`, cards never clip their own content or pin a height, the accordion reveal animates opacity only, drawer widths at every breakpoint). `npm run smoke` drives the real application in jsdom with a fake IndexedDB (45 checks): rendering, Edit Mode, adding and undoing a section, live theming, inline headlines, saving, preview, every content manager, albums, a multi-photograph memory, the sample-content media pipeline, routing, a reload straight from IndexedDB and a render with no `IntersectionObserver` at all, plus every settings drawer card opening and closing on its own and all of them staying open at once, and every dedicated page stating its title once with no repeated section head inside it. Neither needs a browser, and both run in CI-friendly Node.
+`npm test` covers the data layer (23 assertions: schema normalisation, legacy shapes, merge safety, selectors, count pluralisation, the one-time rhythm revision). `npm run layout` guards the editor's drawer CSS contract (9 assertions: the settings body is a scrolling flex column with `min-height: 0`, cards never clip their own content or pin a height, the accordion reveal animates opacity only, drawer widths at every breakpoint). `npm run images` starts the real upload endpoint on a throwaway port and proves that an upload becomes a file on disk, that a non-image is refused, that path traversal cannot escape `public/images/`, and that deleting removes the file (11 assertions). `npm run smoke` drives the real application in jsdom with a fake IndexedDB (45 checks): rendering, Edit Mode, adding and undoing a section, live theming, inline headlines, saving, preview, every content manager, albums, a multi-photograph memory, the sample-content media pipeline, routing, a reload straight from IndexedDB and a render with no `IntersectionObserver` at all, plus every settings drawer card opening and closing on its own and all of them staying open at once, and every dedicated page stating its title once with no repeated section head inside it. Neither needs a browser, and both run in CI-friendly Node.
 
 ---
 

@@ -6,6 +6,7 @@ import { Button, EmptyState, ProgressBar, Spinner } from '../../components/commo
 import { Img } from '../../components/common/Img.jsx';
 import { useMediaUpload } from './useMediaUpload.js';
 import { formatBytes } from '../../lib/format.js';
+import { hasLocalImageServer } from '../../services/localImages.js';
 
 const PAGE = 48;
 
@@ -23,6 +24,7 @@ export function MediaPickerModal() {
   const [visibleCount, setVisibleCount] = useState(PAGE);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState(null);
+  const [diskStore, setDiskStore] = useState(undefined); // undefined = still probing
   const inputRef = useRef(null);
   const { items, busy, upload } = useMediaUpload();
 
@@ -46,6 +48,8 @@ export function MediaPickerModal() {
     setVisibleCount(PAGE);
     setError(null);
     loadLibrary();
+    // Tells the owner where the bytes will actually go, before uploading.
+    hasLocalImageServer().then((info) => setDiskStore(info ? info.dir || 'public/images' : null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -101,6 +105,7 @@ export function MediaPickerModal() {
           <span className="muted small">
             {multiple ? `${selected.length} selected` : 'Tap a photograph to use it'}
             {library.length ? ` · ${library.length} in library` : ''}
+            {diskStore === undefined ? '' : diskStore ? ` · written to ${diskStore}/` : ' · kept in this browser'}
           </span>
           <div className="row gap-8">
             <Button variant="ghost" onClick={() => resolveMediaRequest(null)}>

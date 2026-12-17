@@ -1,13 +1,21 @@
 /**
- * Media pipeline: compression, thumbnails, object URLs and IndexedDB storage.
+ * Media pipeline: compression, thumbnails, files on disk and IndexedDB storage.
  *
  * Photographs are downscaled on import (longest edge 2400px) and a 720px
  * thumbnail is generated too, so albums with thousands of photographs still
  * scroll smoothly. The thumbnail is what grids render; the full-size blob is
  * only loaded by the viewer.
+ *
+ * Where the bytes end up:
+ *   - with the local dev server: written to public/images/ and the record keeps
+ *     a relative `path` ("images/photo.webp") plus `thumbPath`. The record is
+ *     still cached in IndexedDB so backups and offline work keep working.
+ *   - without it (static hosting): IndexedDB blobs only, resolved to object
+ *     URLs, exactly as before this change.
  */
 import { idbAll, idbDelete, idbGet, idbPut, STORES } from './db.js';
 import { uid } from '../lib/id.js';
+import { deleteLocalImage, localImageExists, uploadLocalImage } from './localImages.js';
 
 export const MAX_UPLOAD_BYTES = 40 * 1024 * 1024; // per file, before compression
 const FULL_MAX = 2400;
@@ -166,9 +174,32 @@ export async function prepareFile(file, { preferredId } = {}) {
   };
 }
 
-/** Compress + persist one file into IndexedDB. Returns the media record. */
-export async function ingestFile(file, { preferredId } = {}) {
+/**
+ * Compress + persist one file.
+ *
+ * `persistToDisk` (default true) asks the local image endpoint to write the
+ * compressed photograph into public/images/. `preferredPath` points the record
+ * at a file that already sits in public/ (samples, restored backups) without
+ * copying it. Whatever happens, the record is cached in IndexedDB too.
+ */
+export async function ingestFile(file, { preferredId, preferredPath = null, persistToDisk = true } = {}) {
   const record = await prepareFile(file, { preferredId });
+
+  if (preferredPath) {
+    // Already on disk (sample photographs, a restored backup): reference it.
+    if (await localImageExists(preferredPath)) record.path = preferredPath;
+  } else if (persistToDisk) {
+    const saved = await uploadLocalImage(record.blob, { name: record.name });
+    if (saved) {
+      record.path = saved.url;
+      if (record.thumb) {
+        const thumbName = `${String(record.name || 'photograph').replace(/\.[^.]+$/, '')}-thumb`;
+        const thumb = await uploadLocalImage(record.thumb, { name: thumbName });
+        if (thumb) record.thumbPath = thumb.url;
+      }
+    }
+  }
+
   await idbPut(STORES.media, record);
   recordCache.set(record.id, record);
   return publicRecord(record);
@@ -192,10 +223,13 @@ function trimUrls() {
   while (urlCache.size > MAX_URLS) {
     const [key, url] = urlCache.entries().next().value;
     urlCache.delete(key);
-    try {
-      URL.revokeObjectURL(url);
-    } catch {
-      /* ignore */
+    // `path` records cache plain relative strings; only revoke real object URLs.
+    if (typeof url === 'string' && url.startsWith('blob:')) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        /* ignore */
+      }
     }
   }
 }
@@ -207,6 +241,13 @@ export async function getMediaUrl(id, { thumb = false, kindHint = 'image' } = {}
   if (urlCache.has(key)) return urlCache.get(key);
   const record = await getMediaRecord(id);
   if (!record) return null;
+  // A file in public/images/ is addressed by its relative path — no blob needed,
+  // and the picture survives a refresh, a restart and a rebuild.
+  if (record.path) {
+    const url = thumb && record.thumbPath ? record.thumbPath : record.path;
+    urlCache.set(key, url);
+    return url;
+  }
   const blob = thumb ? record.thumb || (record.kind === 'image' ? record.blob : null) : record.blob;
   if (!blob) return null;
   const url = URL.createObjectURL(blob);
@@ -217,6 +258,7 @@ export async function getMediaUrl(id, { thumb = false, kindHint = 'image' } = {}
 
 export async function deleteMedia(id) {
   if (!id) return;
+  const existing = recordCache.get(id) || (await idbGet(STORES.media, id).catch(() => null));
   recordCache.delete(id);
   for (const key of [...urlCache.keys()]) {
     if (key.startsWith(`${id}:`)) {
@@ -229,6 +271,10 @@ export async function deleteMedia(id) {
     }
   }
   await idbDelete(STORES.media, id);
+  // Remove the files this record introduced, so public/images/ never keeps
+  // photographs the archive no longer references.
+  if (existing?.path) await deleteLocalImage(existing.path);
+  if (existing?.thumbPath) await deleteLocalImage(existing.thumbPath);
 }
 
 export async function allMedia() {

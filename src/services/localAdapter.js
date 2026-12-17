@@ -1,10 +1,11 @@
 /**
- * Local-first adapter. Everything lives in this browser:
+ * Local-first adapter. Everything lives on this machine:
  *   content  -> IndexedDB (`unwritten-archive` / content)
  *   mirror   -> localStorage (crash-safe copy of the text document)
- *   media    -> IndexedDB (`unwritten-archive` / media) with webp compression
+ *   media    -> public/images/* on disk (relative paths) when the dev server is
+ *               running, plus an IndexedDB cache of the media records/blobs
  *
- * This is a complete, working mode with no server and no account.
+ * This is a complete, working mode with no account and no cloud service.
  */
 import { idbGet, idbPut, STORES } from './db.js';
 import { allMedia, deleteMedia, getMediaUrl, ingestFile, mediaStats } from './media.js';
@@ -77,9 +78,11 @@ export function createLocalAdapter() {
       return () => listeners.delete(fn);
     },
 
-    async ingestMedia(file, { onProgress, preferredId } = {}) {
+    async ingestMedia(file, { onProgress, preferredId, preferredPath, persistToDisk } = {}) {
       onProgress?.(0.2);
-      const record = await ingestFile(file, { preferredId });
+      // Writes the compressed photograph into public/images/ when the dev
+      // server is running, and always caches the record in IndexedDB.
+      const record = await ingestFile(file, { preferredId, preferredPath, persistToDisk });
       onProgress?.(1);
       return record;
     },

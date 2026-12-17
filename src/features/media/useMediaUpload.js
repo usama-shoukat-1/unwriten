@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useArchive } from '../../state/ArchiveProvider.jsx';
+import { useToast } from '../../state/ToastProvider.jsx';
 import { MAX_UPLOAD_BYTES } from '../../services/media.js';
 
 /**
@@ -9,9 +10,11 @@ import { MAX_UPLOAD_BYTES } from '../../services/media.js';
  */
 export function useMediaUpload() {
   const { adapter } = useArchive();
+  const toast = useToast();
   const [items, setItems] = useState([]);
   const [busy, setBusy] = useState(false);
   const cancelRef = useRef(false);
+  const warnedRef = useRef(false);
 
   const reset = useCallback(() => setItems([]), []);
   const cancel = useCallback(() => {
@@ -62,6 +65,12 @@ export function useMediaUpload() {
         }
       }
       setBusy(false);
+      // Honest feedback: without the local server the picture only lives in this
+      // browser, which is exactly the situation this feature exists to avoid.
+      if (records.length && !records.some((record) => record.path) && !warnedRef.current) {
+        warnedRef.current = true;
+        toast.info('Kept in this browser only. Run the site with “npm run dev” to write photographs into public/images/.', { timeout: 9000 });
+      }
       return { records, failures };
     },
     [adapter],

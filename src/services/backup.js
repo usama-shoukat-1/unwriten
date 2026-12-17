@@ -40,6 +40,10 @@ export async function buildBackup(content, { includeMedia = true, onProgress } =
           kind: record.kind,
           width: record.width,
           height: record.height,
+          // Relative file paths (public/images/...): restored as-is when the
+          // file still exists, so a backup never duplicates photographs.
+          path: record.path || null,
+          thumbPath: record.thumbPath || null,
           dataUrl,
           thumbDataUrl,
         });
@@ -91,7 +95,7 @@ export async function interpretBackup(json) {
     const content = normalizeContent(json.content);
     const mediaFiles = (json.media || [])
       .filter((m) => m.dataUrl || m.blob)
-      .map((m) => ({ id: m.id, name: m.name || `${m.id}.webp`, dataUrl: m.dataUrl, blob: m.blob, type: m.type }));
+      .map((m) => ({ id: m.id, name: m.name || `${m.id}.webp`, dataUrl: m.dataUrl, blob: m.blob, type: m.type, path: m.path || null, thumbPath: m.thumbPath || null }));
     return {
       type: 'unwritten',
       content,
@@ -153,7 +157,8 @@ export async function restoreMedia(mediaFiles, adapter, onProgress) {
       if (!blob && item.dataUrl) blob = await dataUrlToBlob(item.dataUrl);
       if (!blob) throw new Error('No image data in this record.');
       const file = new File([blob], item.name || `${item.id}.webp`, { type: item.type || blob.type || 'image/webp' });
-      await adapter.ingestMedia(file, { preferredId: item.id });
+      // Keep the original relative path when that file is already in public/images/.
+      await adapter.ingestMedia(file, { preferredId: item.id, preferredPath: item.path || null });
     } catch (error) {
       failures.push({ id: item.id, message: error.message });
     }
