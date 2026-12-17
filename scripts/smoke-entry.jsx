@@ -152,6 +152,19 @@ function check(name, fn) {
   }
 }
 
+// Same as check(), but awaits the body. Never call an async test with check():
+// the rejection would escape and the test would silently pass.
+async function checkAsync(name, fn) {
+  try {
+    await fn();
+    passed += 1;
+    results.push(`  ✓ ${name}`);
+  } catch (error) {
+    failed += 1;
+    results.push(`  ✗ ${name}\n      ${error.message}`);
+  }
+}
+
 const byText = (selector, text) =>
   [...document.querySelectorAll(selector)].find((node) => (node.textContent || '').trim().toLowerCase().includes(text.toLowerCase()));
 
@@ -433,6 +446,95 @@ try {
     const text = document.querySelector('aside.settings-drawer')?.textContent || '';
     if (!/Background|Layout|Container|Spacing/.test(text)) throw new Error(`settings content unexpected: ${text.slice(0, 120)}`);
   });
+  const drawer = document.querySelector('aside.settings-drawer');
+  const drawerBody = drawer.querySelector('.settings-body');
+  const cards = () => [...drawerBody.querySelectorAll(':scope > .disclosure')];
+
+  check('drawer is a head + one scrolling body, and every card is a direct child of the body', () => {
+    if (!drawer.querySelector(':scope > .settings-head')) throw new Error('drawer head missing or nested');
+    if (drawer.querySelectorAll(':scope > .settings-body').length !== 1) throw new Error('expected exactly one settings body');
+    if (drawer.querySelector('.settings-head .settings-body')) throw new Error('settings head contains the body');
+    if (!cards().length) throw new Error('no cards in the drawer body');
+    const strays = [...drawerBody.children].filter((node) => !node.classList.contains('disclosure') && !node.classList.contains('settings-danger'));
+    if (strays.length) throw new Error(`unexpected direct children: ${strays.map((n) => n.className).join(', ')}`);
+    if (!drawerBody.querySelector(':scope > .settings-danger')) throw new Error('danger row missing');
+  });
+
+  await checkAsync('every settings card opens and closes on its own', async () => {
+    const list = cards();
+    if (list.length < 3) throw new Error(`expected several cards, saw ${list.length}`);
+    for (const card of list) {
+      const head = card.querySelector(':scope > .disclosure-head');
+      if (!head) throw new Error('card without a head');
+      if (head.getAttribute('aria-expanded') === 'true') await click(head);
+      await sleep(30);
+      if (head.getAttribute('aria-expanded') !== 'false') throw new Error('card did not close');
+      if (card.querySelector(':scope > .disclosure-body')) throw new Error('closed card still renders a body');
+      await click(head);
+      await sleep(30);
+      if (head.getAttribute('aria-expanded') !== 'true') throw new Error('card did not open');
+      if (!card.querySelector(':scope > .disclosure-body')) throw new Error('open card has no body');
+      // An open card is the last thing in its own box: nothing else is rendered inside it.
+      const body = card.querySelector(':scope > .disclosure-body');
+      if (body.parentElement !== card) throw new Error('body escaped its card');
+      await click(head);
+      await sleep(30);
+    }
+  });
+
+  await checkAsync('all settings cards can stay open at once without losing their content', async () => {
+    for (const card of cards()) {
+      const head = card.querySelector(':scope > .disclosure-head');
+      if (head.getAttribute('aria-expanded') !== 'true') await click(head);
+    }
+    await sleep(60);
+    const list = cards();
+    const open = list.filter((card) => card.classList.contains('is-open'));
+    if (open.length !== list.length) throw new Error(`only ${open.length}/${list.length} cards open`);
+    if (drawerBody.querySelectorAll('.disclosure-body').length !== list.length) throw new Error('body count does not match open cards');
+    for (const card of list) {
+      const body = card.querySelector(':scope > .disclosure-body');
+      if (!body || !body.children.length) throw new Error('open card rendered an empty body');
+      // No card may carry an inline height that could clip it.
+      if (card.style.height || card.style.maxHeight) throw new Error('card has an inline height');
+      if (body.style.height || body.style.maxHeight) throw new Error('card body has an inline height');
+    }
+  });
+
+  check('every control in the drawer is rendered, labelled and enabled', () => {
+    const controls = [...drawerBody.querySelectorAll('input:not([type="hidden"]), textarea, select')];
+    if (controls.length < 8) throw new Error(`expected at least 8 controls, saw ${controls.length}`);
+    const ids = new Set();
+    for (const control of controls) {
+      if (control.disabled) throw new Error(`disabled control ${control.id}`);
+      if (control.closest('[aria-hidden="true"]')) throw new Error('control inside an aria-hidden node');
+      if (control.id) {
+        if (ids.has(control.id)) throw new Error(`duplicate control id ${control.id}`);
+        ids.add(control.id);
+        const label = drawerBody.querySelector(`label[for="${control.id}"]`);
+        if (!label) throw new Error(`control ${control.id} has no label`);
+        if (label.closest('.disclosure') !== control.closest('.disclosure')) throw new Error('label and control live in different cards');
+      }
+      const card = control.closest('.disclosure');
+      if (!card || !card.classList.contains('is-open')) throw new Error('control rendered inside a collapsed card');
+    }
+    const buttons = [...drawerBody.querySelectorAll('button')];
+    if (buttons.length < 1) throw new Error('drawer has no buttons');
+  });
+
+  await checkAsync('drawer cards keep document order when toggled repeatedly', async () => {
+    const before = cards().map((card) => card.querySelector('.disclosure-head').textContent.trim());
+    for (let i = 0; i < 2; i += 1) {
+      const head = cards()[0].querySelector('.disclosure-head');
+      await click(head);
+      await sleep(20);
+      await click(head);
+      await sleep(20);
+    }
+    const after = cards().map((card) => card.querySelector('.disclosure-head').textContent.trim());
+    if (before.join('|') !== after.join('|')) throw new Error('card order changed after toggling');
+  });
+
   await click(document.querySelector('[aria-label="Close settings"]'));
   await sleep(200);
 

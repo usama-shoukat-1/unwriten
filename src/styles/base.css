@@ -963,11 +963,20 @@ ol {
 
 /* ---------------- disclosure ---------------- */
 
+/*
+ * A disclosure card must always be as tall as its content. It deliberately does
+ * NOT clip: `overflow: hidden` makes a card's automatic minimum size 0, which
+ * lets a flex/grid parent squash it and silently cut fields off. Corners are
+ * rounded on the head instead so hover states still sit inside the border.
+ */
 .disclosure {
   border: 1px solid var(--line);
   border-radius: 3px;
-  overflow: hidden;
+  min-width: 0;
 }
+
+.disclosure-head { border-radius: 2px 2px 0 0; }
+.disclosure:not(.is-open) > .disclosure-head { border-radius: 2px; }
 
 .disclosure-head {
   display: flex;
@@ -1000,8 +1009,16 @@ ol {
 
 .disclosure-body {
   padding: 4px 13px 14px;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
+  min-width: 0;
+  animation: disclosure-reveal 0.18s ease both;
+}
+
+@keyframes disclosure-reveal {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
 }
 
 /* ---------------- dropdown ---------------- */

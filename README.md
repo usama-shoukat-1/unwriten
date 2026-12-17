@@ -250,11 +250,12 @@ npm run dev       # development server
 npm run build     # production build
 npm run preview   # preview the production build
 npm test          # data-layer tests (schema, migration, merge, selectors)
+npm run layout    # editor layout guards (drawer flex/scroll contract)
 npm run smoke     # full app smoke test in jsdom + fake IndexedDB
-npm run check     # build + data tests + smoke test
+npm run check     # build + data tests + layout guards + smoke test
 ```
 
-`npm test` covers the data layer (22 assertions: schema normalisation, legacy shapes, merge safety, selectors, the one-time rhythm revision). `npm run smoke` drives the real application in jsdom with a fake IndexedDB (37 checks): rendering, Edit Mode, adding and undoing a section, live theming, inline headlines, saving, preview, every content manager, albums, a multi-photograph memory, the sample-content media pipeline, routing, a reload straight from IndexedDB and a render with no `IntersectionObserver` at all. Neither needs a browser, and both run in CI-friendly Node.
+`npm test` covers the data layer (22 assertions: schema normalisation, legacy shapes, merge safety, selectors, the one-time rhythm revision). `npm run layout` guards the editor's drawer CSS contract (9 assertions: the settings body is a scrolling flex column with `min-height: 0`, cards never clip their own content or pin a height, the accordion reveal animates opacity only, drawer widths at every breakpoint). `npm run smoke` drives the real application in jsdom with a fake IndexedDB (42 checks): rendering, Edit Mode, adding and undoing a section, live theming, inline headlines, saving, preview, every content manager, albums, a multi-photograph memory, the sample-content media pipeline, routing, a reload straight from IndexedDB and a render with no `IntersectionObserver` at all, plus every settings drawer card opening and closing on its own and all of them staying open at once. Neither needs a browser, and both run in CI-friendly Node.
 
 ---
 
