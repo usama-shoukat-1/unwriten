@@ -1277,20 +1277,6 @@ html[data-preview='true'] .section { outline: none !important; }
   color: var(--muted);
 }
 
-.goal-ring {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  font-family: var(--font-mono, monospace);
-  font-size: 0.6rem;
-  color: var(--accent);
-  background:
-    radial-gradient(closest-side, var(--bg) 74%, transparent 75% 100%),
-    conic-gradient(var(--accent) var(--pct, 0%), var(--line) 0);
-}
-
 /* anchor offset for fixed header */
 [id^='section-'] { scroll-margin-top: 84px; }
 

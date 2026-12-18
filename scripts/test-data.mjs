@@ -31,6 +31,7 @@ import {
   adjacentMemories,
 } from '../src/model/selectors.js';
 import { groupStoryBlocks, storyFromPhotos, syncStoryWithPhotos } from '../src/model/story.js';
+import { createNote, filedNotes, goalProgress, isPartial, lastFiledAt, nextGoalOrder, setNoteCompleted } from '../src/features/goals/goalOps.js';
 import {
   addPhotoRecords,
   duplicateMemory,
@@ -234,6 +235,45 @@ await test('goals sort by open state, priority then order', () => {
   assert.equal(sorted[0].id, 'c');
   assert.equal(sorted[sorted.length - 1].id, 'a');
   assert.deepEqual(goalStats(goals), { total: 3, done: 1, open: 2, percent: 33 });
+});
+
+await test('new notes are appended to the notebook', () => {
+  const goals = [createGoal({ id: 'a', order: 2 }), createGoal({ id: 'b', order: 7 })];
+  const note = createNote('  Learn to sail  ', goals);
+  assert.equal(note.title, 'Learn to sail');
+  assert.equal(note.order, 8);
+  assert.equal(note.completed, false);
+  assert.equal(note.priority, 'normal');
+  assert.equal(createNote('   ', goals).title, 'Untitled note');
+  assert.equal(nextGoalOrder([]), 1);
+});
+
+await test('ticking files a note under done and unticking restores its progress', () => {
+  const note = createGoal({ id: 'g', title: 'Sail', progress: 40 });
+  const filed = setNoteCompleted(note, true, '2026-03-02T10:00:00.000Z');
+  assert.equal(filed.completed, true);
+  assert.equal(filed.completedAt, '2026-03-02T10:00:00.000Z');
+  assert.equal(filed.progress, 100);
+  assert.equal(goalProgress(filed), 100);
+
+  const reopened = setNoteCompleted(filed, false);
+  assert.equal(reopened.completed, false);
+  assert.equal(reopened.completedAt, null);
+  assert.equal(reopened.progress, 40, 'reopening must not flatten progress to 100 or 90');
+});
+
+await test('the done drawer lists the most recently filed note first', () => {
+  const goals = [
+    setNoteCompleted(createGoal({ id: 'old', title: 'Old' }), true, '2025-01-01T00:00:00.000Z'),
+    createGoal({ id: 'open', title: 'Open' }),
+    setNoteCompleted(createGoal({ id: 'new', title: 'New' }), true, '2026-05-05T00:00:00.000Z'),
+  ];
+  assert.deepEqual(filedNotes(goals).map((goal) => goal.id), ['new', 'old']);
+  assert.equal(lastFiledAt(goals), '2026-05-05T00:00:00.000Z');
+  assert.equal(lastFiledAt([createGoal({ id: 'x' })]), null);
+  assert.equal(isPartial(createGoal({ id: 'p', progress: 30 })), true);
+  assert.equal(isPartial(createGoal({ id: 'q', progress: 100 })), false);
+  assert.equal(isPartial(setNoteCompleted(createGoal({ id: 'r', progress: 30 }), true)), false);
 });
 
 await test('automatic chapters group memories by year', () => {

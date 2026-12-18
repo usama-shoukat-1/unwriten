@@ -161,18 +161,10 @@ export function SectionSettings() {
 
         {section.type === 'someday' ? (
           <Disclosure title="Someday" defaultOpen>
-            <Segmented
-              label="Layout"
-              value={c.variant || 'list'}
-              onChange={(variant) => patchContent({ variant })}
-              options={[
-                { value: 'list', label: 'List' },
-                { value: 'cards', label: 'Cards' },
-              ]}
-            />
-            <Toggle label="Show progress bars" checked={c.showProgress !== false} onChange={(showProgress) => patchContent({ showProgress })} />
-            <Toggle label="Show completed goals" checked={c.showCompleted !== false} onChange={(showCompleted) => patchContent({ showCompleted })} />
-            <Button size="sm" variant="outline" onClick={() => setManager('goals')}>Manage goals</Button>
+            <Toggle label="Show progress on notes" checked={c.showProgress !== false} onChange={(showProgress) => patchContent({ showProgress })} />
+            <Toggle label="Show the done list" checked={c.showCompleted !== false} onChange={(showCompleted) => patchContent({ showCompleted })} />
+            <p className="muted tiny">Notes are written straight onto the page. Ticking one files it under Done, and the toast puts it back.</p>
+            <Button size="sm" variant="outline" onClick={() => setManager('goals')}>Open the full notes</Button>
           </Disclosure>
         ) : null}
 

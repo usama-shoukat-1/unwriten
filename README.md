@@ -95,7 +95,7 @@ Press **Edit** (bottom-left, or in the header) to enter Edit Mode. The site stay
 - **Canvas** — click any heading, subtitle or paragraph and type. Hover a section for its toolbar: edit, move, duplicate, hide, delete. Drag ⠿ to reorder sections.
 - **Design tab** — site name and subtitle, theme presets, colours, typography (fonts, sizes, scale, line height, letter spacing, alignment, weights), content width, section spacing, radius, borders, shadows, grain, vignette, hover behaviour, animation controls. Changes appear immediately.
 - **Sections tab** — reorder, rename, hide, duplicate or delete sections; edit each page's address (slug) and navigation label.
-- **Archive tab** — albums and photographs, memories, writing, goals, journey chapters, backup tools, unused-file cleanup, sample content.
+- **Archive tab** — albums and photographs, memories, writing, Someday notes, journey chapters, backup tools, unused-file cleanup, sample content.
 - **Footer tab** — footer headline, note, copyright and extra links.
 - **Section settings** (right panel) — heading and description, type-specific options, container width, columns, gap, image aspect, background colour or image, visibility, and (for custom sections) the block editor.
 - **Preview** — hides every editing control and shows exactly what visitors see. Press `Esc` to return.
@@ -121,7 +121,11 @@ The **Memory Studio** (Memories → New memory / Edit) is one screen: the page c
 
 **The Journey** — timeline chapters written by hand: title, subtitle, date, date label, location, description, past/present/future status, photographs and linked memories. Chapters can be reordered. The timeline can also be generated automatically from memories, or show manual chapters plus automatic year-by-year entries.
 
-**Someday** — goals with description, category, target date, priority, progress percentage, completed state and custom order. Progress is summarised at the top of the section. Choose list or card layout.
+**Someday — a notebook of things still to come.** The page is a bound page, not a form: an open list of numbered lines, each with a tick box, a title you can edit by clicking it, a short reason, a category, a target date, a priority and a quiet progress hairline. In Edit Mode a write-ahead line sits under the list — type an intention, press **Enter**, and it becomes the next line in the notebook.
+
+Tick a note and the ink draws across it, it fades, and it files itself into the **Done** drawer at the foot of the page; the toast offers **Undo** for a few seconds, so a mis-tick costs nothing. Open the drawer and tick again to put a note back on the list exactly as it was (its progress is remembered, not reset). Titles are editable in place, `⋯` opens the whole note (reason, category, target date, priority, how far along, filed state, delete) and `×` tears a note out — also undoable. The header carries the open count and a hairline meter of what has been filed; the footer remembers when something was last filed.
+
+Nothing is predefined: no categories, no fixed number of notes, no required fields beyond the title. The Archive tab lists the same notes with reordering, and the section settings can hide progress or the done drawer.
 
 **Custom sections** — the site is not limited to the built-in sections. Add a section of type *Custom section* and build it from blocks: heading, rich text, image, gallery, video, quote, cards, button, separator, embedded link. Blocks can be added, reordered, duplicated, edited and deleted. Every block and every section has its own layout, width and styling. New sections automatically get a page and a navigation entry — no code required.
 
@@ -178,7 +182,7 @@ After recovering, check the Gallery and Memories, then make a full backup. Old b
 
 ### Safety rules built into the app
 
-- Destructive actions (delete section/album/memory/goal/chapter, replace archive, discard changes, delete unused files) always ask for confirmation.
+- Destructive actions (delete section/album/memory/note/chapter, replace archive, discard changes, delete unused files) always ask for confirmation; notes on the Someday page can also be undone from the toast.
 - Deleting a photograph from an album does not delete the file from the media library.
 - A crash-safe copy of the text document is also kept in `localStorage`.
 - Imports merge by id; existing items are never overwritten by a merge.

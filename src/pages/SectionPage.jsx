@@ -26,8 +26,8 @@ function metaFor(section, content) {
       const stats = goalStats(content.goals);
       return (
         <>
-          <span>{stats.done} / {stats.total} complete</span>
-          <span>{stats.percent}%</span>
+          <span>{formatCount(stats.total, 'note')}</span>
+          <span>{stats.done ? `${stats.done} filed` : 'none filed'}</span>
         </>
       );
     }

@@ -57,7 +57,7 @@ export function DataPanel() {
             { kind: 'albums', label: 'Albums & photographs', meta: formatCount(draft.albums.length, 'album') },
             { kind: 'memories', label: 'Memories', meta: formatCount(draft.memories.length, 'memory', 'memories') },
             { kind: 'thoughts', label: 'Thoughts', meta: formatCount(draft.thoughts.length, 'entry', 'entries') },
-            { kind: 'goals', label: 'Someday goals', meta: formatCount(draft.goals.length, 'goal') },
+            { kind: 'goals', label: 'Someday notes', meta: formatCount(draft.goals.length, 'note') },
             { kind: 'chapters', label: 'Journey chapters', meta: formatCount(draft.chapters.length, 'chapter') },
           ].map((item) => (
             <button key={item.kind} type="button" className="manager-launch-row" onClick={() => setManager(item.kind)}>

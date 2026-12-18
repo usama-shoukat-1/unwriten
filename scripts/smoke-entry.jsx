@@ -554,8 +554,69 @@ try {
     if (!album.photos.every((photo) => photo.mediaId)) throw new Error('sample photographs have no media ids');
   });
 
+  // The Someday notebook: write a line, tick it into Done, put it back, tear it out
+  window.location.hash = '#/';
+  window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+  await sleep(250);
+  const notebook = await waitFor('someday notebook', () => document.querySelector('.someday-notebook'));
+  check('the notebook replaces the old goal list', () => {
+    if (document.querySelector('.goal-item, .goal-card, .goal-list')) throw new Error('the old goal markup is still rendered');
+    if (!notebook.querySelector('.someday-add-input')) throw new Error('no line to write on');
+    if (!notebook.querySelector('.someday-label')) throw new Error('no notebook masthead');
+  });
+
+  const openLines = () => [...notebook.querySelectorAll('.someday-lines:not(.is-done) .someday-line')];
+  const doneLines = () => [...notebook.querySelectorAll('.someday-lines.is-done .someday-line')];
+  const before = openLines().length;
+  const doneBefore = doneLines().length;
+
+  await typeInto(notebook.querySelector('.someday-add-input'), 'Smoke note');
+  notebook.querySelector('.someday-add').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await waitFor('note added to the page', () =>
+    [...notebook.querySelectorAll('.someday-lines:not(.is-done) .someday-line')].some((line) => line.textContent.includes('Smoke note')),
+  );
+  check('a note is written straight onto the page', () => {
+    if (openLines().length !== before + 1) throw new Error(`expected ${before + 1} open lines, found ${openLines().length}`);
+    if (notebook.querySelector('.someday-add-input').value !== '') throw new Error('the writing line was not cleared');
+  });
+
+  const smokeLine = openLines().find((line) => line.textContent.includes('Smoke note'));
+  await click(smokeLine.querySelector('.someday-box'));
+  await waitFor('note filed under done', () =>
+    [...notebook.querySelectorAll('.someday-lines.is-done .someday-line')].some((line) => line.textContent.includes('Smoke note')),
+);
+  check('ticking a note moves it into Done', () => {
+    if (doneLines().length !== doneBefore + 1) throw new Error(`expected ${doneBefore + 1} filed notes, found ${doneLines().length}`);
+    if (openLines().length !== before) throw new Error('the note stayed on the open list');
+    const filed = doneLines().find((line) => line.textContent.includes('Smoke note'));
+    if (!filed.querySelector('.someday-tick.is-drawn')) throw new Error('the tick was not drawn');
+    if (!filed.textContent.toLowerCase().includes('done')) throw new Error('no done stamp on the filed note');
+  });
+
+  check('filing a note offers an undo in the toast', () => {
+    const undo = byText('.toast .toast-action', 'Undo') || byText('.toast button', 'Undo') || byText('.toast', 'Undo');
+    if (!undo) throw new Error(`no undo toast: ${document.querySelector('.toast')?.textContent || 'no toast'}`);
+  });
+
+  await click(byText('.toast .toast-action', 'Undo') || byText('.toast button', 'Undo'));
+  await waitFor('note restored to the open list', () =>
+    [...notebook.querySelectorAll('.someday-lines:not(.is-done) .someday-line')].some((line) => line.textContent.includes('Smoke note')),
+  );
+  check('undo puts the note back on the open list', () => {
+    if (doneLines().length !== doneBefore) throw new Error('the note is still filed');
+    if (openLines().length !== before + 1) throw new Error('the open list did not recover');
+  });
+
+  await click(openLines().find((line) => line.textContent.includes('Smoke note')).querySelector('[aria-label^="Delete"]'));
+  await sleep(200);
+  check('a test note can be torn out again without touching the others', () => {
+    const text = notebook.textContent || '';
+    if (text.includes('Smoke note')) throw new Error('the test note is still there');
+    if (openLines().length !== before) throw new Error(`expected ${before} open lines back, found ${openLines().length}`);
+  });
+
   // Every content manager opens without errors
-  for (const label of ['Albums & photographs', 'Memories', 'Thoughts', 'Someday goals', 'Journey chapters']) {
+  for (const label of ['Albums & photographs', 'Memories', 'Thoughts', 'Someday notes', 'Journey chapters']) {
     await click(byText('.manager-launch-row', label));
     await waitFor(`manager: ${label}`, () => document.querySelector('.modal-panel .modal-title'));
     check(`manager opens: ${label}`, () => {
