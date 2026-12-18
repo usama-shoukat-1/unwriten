@@ -8,10 +8,11 @@
  */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
+  createImageFileServer,
   createImageHandler,
   extensionFor,
   safeBaseName,
@@ -183,6 +184,64 @@ await test('magic bytes identify the real format', () => {
   assert.equal(sniffKind(Buffer.from('not an image at all')), null);
   assert.equal(sniffKind(Buffer.alloc(0)), null);
 });
+
+/* ------------------------------------------------------------------ */
+/* Serving the files themselves                                        */
+/* ------------------------------------------------------------------ */
+
+console.log('\nImage file server');
+
+const filesDir = await mkdtemp(path.join(tmpdir(), 'unwritten-files-'));
+const fileServer = createServer((req, res) => {
+  Promise.resolve(
+    createImageFileServer({ targets: [filesDir] })(req, res, () => {
+      res.statusCode = 404;
+      res.end('fallthrough');
+    }),
+  ).catch((error) => {
+    res.statusCode = 500;
+    res.end(String(error));
+  });
+});
+await new Promise((resolve) => fileServer.listen(0, '127.0.0.1', resolve));
+const fileBase = `http://127.0.0.1:${fileServer.address().port}`;
+
+await writeFile(path.join(filesDir, 'first.png'), PNG);
+
+await test('a stored photograph is served with the right type and no cache', async () => {
+  const response = await fetch(`${fileBase}/images/first.png`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/png');
+  assert.equal(response.headers.get('cache-control'), 'no-cache');
+  assert.equal((await response.arrayBuffer()).byteLength, PNG.length);
+});
+
+await test('a photograph written after the server started is served at once', async () => {
+  // Vite's static handler answers with index.html here; this route reads disk.
+  await writeFile(path.join(filesDir, 'just-uploaded.webp'), Buffer.from('RIFF????WEBPxxxx'));
+  const response = await fetch(`${fileBase}/images/just-uploaded.webp`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/webp');
+  assert.equal(await response.text(), 'RIFF????WEBPxxxx');
+});
+
+await test('HEAD answers headers without a body', async () => {
+  const response = await fetch(`${fileBase}/images/first.png`, { method: 'HEAD' });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-length'), String(PNG.length));
+  assert.equal((await response.arrayBuffer()).byteLength, 0);
+});
+
+await test('missing files, traversal and unknown types fall through untouched', async () => {
+  for (const url of ['/images/missing.png', '/images/..%2Fsecret.png', '/images/notes.txt', '/images/nested/photo.png']) {
+    const response = await fetch(`${fileBase}${url}`);
+    assert.equal(response.status, 404, `${url} should not be handled`);
+    assert.equal(await response.text(), 'fallthrough');
+  }
+});
+
+await new Promise((resolve) => fileServer.close(resolve));
+await rm(filesDir, { recursive: true, force: true });
 
 await new Promise((resolve) => server.close(resolve));
 await rm(dir, { recursive: true, force: true });

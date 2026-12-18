@@ -50,11 +50,22 @@ export function Img({
       return undefined;
     }
     let alive = true;
-    resolveMediaUrl(mediaId, { thumb }).then((resolved) => {
-      if (!alive || !mounted.current) return;
-      if (resolved) setSrc(resolved);
-      else setFailed(true);
-    });
+    // The media store can still be opening when the first photograph enters the
+    // viewport; a miss is retried before the frame is given up on.
+    let attempt = 0;
+    const attemptResolve = () => {
+      resolveMediaUrl(mediaId, { thumb }).then((resolved) => {
+        if (!alive || !mounted.current) return;
+        if (resolved) {
+          setSrc(resolved);
+          return;
+        }
+        attempt += 1;
+        if (attempt < 3) window.setTimeout(attemptResolve, attempt * 450);
+        else setFailed(true);
+      });
+    };
+    attemptResolve();
     return () => {
       alive = false;
     };

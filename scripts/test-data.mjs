@@ -16,7 +16,29 @@ import {
 } from '../src/model/schema.js';
 import { mapLegacyData, looksLikeLegacy, buildMigrationPlan } from '../src/services/migration.js';
 import { mergeContent, interpretBackup } from '../src/services/backup.js';
-import { goalStats, sortedGoals, autoChaptersFromMemories, filterAlbums, chapterPhotos } from '../src/model/selectors.js';
+import {
+  goalStats,
+  sortedGoals,
+  autoChaptersFromMemories,
+  filterAlbums,
+  chapterPhotos,
+  sortedMemories,
+  memoryCoverPhoto,
+  memoryStory,
+  memoryFlowStory,
+  memoryExcerpt,
+  memoryPhotoCount,
+  adjacentMemories,
+} from '../src/model/selectors.js';
+import { groupStoryBlocks, storyFromPhotos, syncStoryWithPhotos } from '../src/model/story.js';
+import {
+  addPhotoRecords,
+  duplicateMemory,
+  insertStoryText,
+  removePhoto,
+  setCoverPhoto,
+  setStory,
+} from '../src/features/memories/memoryOps.js';
 import { formatCount } from '../src/lib/format.js';
 
 let passed = 0;
@@ -265,6 +287,218 @@ await test('older documents are tightened once, not repeatedly', () => {
   assert.equal(again.site.theme.layout.sectionSpace, 80);
   const relaxed = normalizeContent({ meta: { designRevision: 2 }, site: { theme: { layout: { sectionSpace: 160 } } } });
   assert.equal(relaxed.site.theme.layout.sectionSpace, 160);
+});
+
+
+console.log('\nMemories — the page model');
+
+const threePhotos = () => [
+  createPhoto({ mediaId: 'md_a', caption: 'First light' }),
+  createPhoto({ mediaId: 'md_b' }),
+  createPhoto({ mediaId: 'md_c' }),
+];
+
+await test('a new memory is empty, custom and imposes no category', () => {
+  const memory = createMemory();
+  assert.equal(memory.category, '');
+  assert.equal(memory.title, 'Untitled memory');
+  assert.equal(memory.storyLayout, 'editorial');
+  assert.deepEqual(memory.story, []);
+  assert.equal(memory.excerpt, '');
+  assert.equal(memory.photos.length, 0);
+});
+
+await test('the story keeps paragraphs and photographs in order', () => {
+  const photos = threePhotos();
+  const memory = normalizeContent({
+    memories: [
+      {
+        ...createMemory({ photos }),
+        story: [
+          { type: 'text', text: 'We left before the sun.' },
+          { type: 'photo', photoId: photos[1].id, size: 'half' },
+          { type: 'photo', photoId: photos[2].id, size: 'half' },
+          { type: 'text', text: 'And then the rain.' },
+        ],
+      },
+    ],
+  }).memories[0];
+  assert.equal(memory.story.length, 4);
+  assert.equal(memory.story[1].size, 'half');
+  assert.equal(memory.story[3].text, 'And then the rain.');
+});
+
+await test('invalid sizes and layouts fall back instead of breaking the page', () => {
+  const photos = threePhotos();
+  const memory = normalizeContent({
+    memories: [
+      {
+        ...createMemory({ photos }),
+        storyLayout: 'collage-of-chaos',
+        story: [{ type: 'photo', photoId: photos[0].id, size: 'gigantic' }],
+      },
+    ],
+  }).memories[0];
+  assert.equal(memory.storyLayout, 'editorial');
+  assert.equal(memory.story[0].size, 'wide');
+});
+
+await test('photographs deleted from a memory leave the page flow too', () => {
+  const photos = threePhotos();
+  const raw = {
+    ...createMemory({ photos }),
+    story: [
+      { type: 'photo', photoId: photos[0].id, size: 'wide' },
+      { type: 'text', text: 'kept' },
+      { type: 'photo', photoId: 'ph_missing', size: 'full' },
+    ],
+  };
+  const memory = normalizeContent({ memories: [raw] }).memories[0];
+  assert.deepEqual(memory.story.map((block) => block.type), ['photo', 'text']);
+});
+
+await test('old memories without a story get a designed rhythm', () => {
+  const photos = threePhotos();
+  const memory = createMemory({ photos });
+  const story = memoryStory(memory);
+  assert.equal(story.length, 2, 'the cover is not repeated in the flow');
+  assert.equal(story[0].photoId, photos[1].id);
+  assert.ok(story.every((block) => block.type === 'photo' && block.size));
+});
+
+await test('the cover is the hero, never repeated in the flow', () => {
+  const photos = threePhotos();
+  const memory = createMemory({ photos, coverPhotoId: photos[1].id, story: [
+    { id: 'b1', type: 'photo', photoId: photos[0].id, size: 'wide' },
+    { id: 'b2', type: 'text', text: 'between' },
+    { id: 'b3', type: 'photo', photoId: photos[1].id, size: 'full' },
+    { id: 'b4', type: 'photo', photoId: photos[2].id, size: 'third' },
+  ] });
+  const flow = memoryFlowStory(memory);
+  assert.deepEqual(flow.map((block) => block.type), ['photo', 'text', 'photo']);
+  assert.equal(memoryCoverPhoto(memory).id, photos[1].id);
+});
+
+await test('half and third photographs are grouped into rows', () => {
+  const photo = (id) => ({ id, type: 'photo', photoId: id, size: 'half' });
+  const groups = groupStoryBlocks([
+    photo('a'), photo('b'), photo('c'),
+    { id: 't', type: 'text', text: 'x', size: null },
+  ]);
+  assert.deepEqual(groups.map((group) => group.blocks.length), [2, 1, 1]);
+  assert.equal(groups[1].size, 'half');
+  assert.equal(groups[2].blocks[0].type, 'text');
+
+  const thirds = groupStoryBlocks([
+    { id: '1', type: 'photo', photoId: '1', size: 'third' },
+    { id: '2', type: 'photo', photoId: '2', size: 'third' },
+    { id: '3', type: 'photo', photoId: '3', size: 'third' },
+    { id: '4', type: 'photo', photoId: '4', size: 'third' },
+  ]);
+  assert.deepEqual(thirds.map((group) => group.blocks.length), [3, 1]);
+});
+
+await test('a card line prefers the custom excerpt, then the story without markup', () => {
+  const withExcerpt = createMemory({ excerpt: 'A short line', description: '<p>Long story</p>' });
+  assert.equal(memoryExcerpt(withExcerpt), 'A short line');
+  const without = createMemory({ description: '<p>First <b>light</b> &amp; silence.</p>' });
+  assert.equal(memoryExcerpt(without), 'First light & silence.');
+});
+
+await test('uploading photographs adds them to the page and sets a cover', () => {
+  const memory = addPhotoRecords(createMemory({ photos: [] }), [{ id: 'md_1' }, { id: 'md_2' }]);
+  assert.equal(memory.photos.length, 2);
+  assert.equal(memory.coverPhotoId, memory.photos[0].id);
+  assert.equal(memory.story.filter((block) => block.type === 'photo').length, 2);
+  assert.equal(memoryPhotoCount(memory), 2);
+});
+
+await test('removing the cover photograph promotes another and clears its blocks', () => {
+  let memory = addPhotoRecords(createMemory(), [{ id: 'md_1' }, { id: 'md_2' }]);
+  const removed = memory.photos[0].id;
+  memory = removePhoto(memory, removed);
+  assert.equal(memory.photos.length, 1);
+  assert.notEqual(memory.coverPhotoId, removed);
+  assert.ok(memory.story.every((block) => block.photoId !== removed));
+});
+
+await test('setting an unknown cover is ignored', () => {
+  const memory = addPhotoRecords(createMemory(), [{ id: 'md_1' }]);
+  assert.equal(setCoverPhoto(memory, 'ph_nope').coverPhotoId, memory.photos[0].id);
+  assert.equal(setCoverPhoto(memory, memory.photos[0].id).coverPhotoId, memory.photos[0].id);
+});
+
+await test('a paragraph can be written between two photographs', () => {
+  const memory = addPhotoRecords(createMemory(), [{ id: 'md_1' }, { id: 'md_2' }]);
+  const { memory: next, blockId } = insertStoryText(memory, 0);
+  assert.equal(next.story.length, 3);
+  assert.equal(next.story[1].type, 'text');
+  assert.equal(next.story[1].id, blockId);
+});
+
+await test('duplicating a memory is fully independent', () => {
+  const base = addPhotoRecords(
+    createMemory({ coverPhotoId: null, title: 'Original', story: [] }),
+    [{ id: 'md_1' }, { id: 'md_2' }],
+  );
+  const chosenCover = base.photos[1].id;
+  const withCover = setCoverPhoto(base, chosenCover);
+  const copy = duplicateMemory(withCover);
+
+  assert.notEqual(copy.id, withCover.id);
+  assert.equal(copy.title, 'Original (copy)');
+  assert.equal(copy.photos.length, 2);
+  assert.equal(copy.photos[0].id === withCover.photos[0].id, false, 'photograph ids are new');
+  assert.equal(copy.coverPhotoId, copy.photos[1].id, 'the chosen cover is preserved');
+  assert.equal(copy.story.length, withCover.story.length);
+  copy.story.filter((block) => block.type === 'photo').forEach((block) => {
+    assert.ok(copy.photos.some((photo) => photo.id === block.photoId), 'the flow points at the copy');
+  });
+});
+
+await test('a page can be reordered without losing anything', () => {
+  const memory = addPhotoRecords(createMemory(), [{ id: 'md_1' }, { id: 'md_2' }, { id: 'md_3' }]);
+  const reversed = [...memory.story].reverse();
+  const next = setStory(memory, reversed);
+  assert.deepEqual(next.story.map((block) => block.id), reversed.map((block) => block.id));
+  assert.equal(memoryStory(next).length, 3);
+});
+
+await test('storyFromPhotos and syncStoryWithPhotos never lose a photograph', () => {
+  const photos = threePhotos().map((photo) => ({ ...photo }));
+  assert.equal(storyFromPhotos(photos).length, 3);
+  assert.equal(storyFromPhotos(photos, { excludePhotoId: photos[0].id }).length, 2);
+  const synced = syncStoryWithPhotos([{ id: 't', type: 'text', text: 'hello' }], photos);
+  assert.equal(synced.length, 4);
+  assert.equal(synced[0].type, 'text');
+});
+
+await test('previous and next memories follow the diary order', () => {
+  const content = normalizeContent({
+    memories: [
+      createMemory({ id: 'm1', title: 'Older', date: '2020-01-01' }),
+      createMemory({ id: 'm2', title: 'Middle', date: '2021-01-01' }),
+      createMemory({ id: 'm3', title: 'Newer', date: '2022-01-01' }),
+    ],
+  });
+  assert.deepEqual(sortedMemories(content).map((memory) => memory.id), ['m3', 'm2', 'm1']);
+  const middle = adjacentMemories(content, 'm2');
+  assert.equal(middle.previous.id, 'm3');
+  assert.equal(middle.next.id, 'm1');
+  assert.equal(middle.index, 1);
+  assert.equal(adjacentMemories(content, 'nope').previous, null);
+});
+
+await test('hidden memories stay out of the diary but in the archive', () => {
+  const content = normalizeContent({
+    memories: [
+      createMemory({ id: 'shown', date: '2021-01-01' }),
+      createMemory({ id: 'hidden', date: '2022-01-01', visible: false }),
+    ],
+  });
+  assert.deepEqual(sortedMemories(content).map((memory) => memory.id), ['shown']);
+  assert.equal(content.memories.length, 2);
+  assert.equal(adjacentMemories(content, 'hidden').previous, null);
 });
 
 console.log(`\n${passed} checks passed${process.exitCode ? ' — with failures' : ''}.`);

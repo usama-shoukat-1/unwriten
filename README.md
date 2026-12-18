@@ -73,6 +73,7 @@ How it works, plainly:
 
 - A browser running a static site cannot create files by itself. The upload used to end up in IndexedDB only — which is why nothing appeared in the project folder.
 - `scripts/local-images-plugin.mjs` adds a tiny endpoint (`POST /api/images`) to the Vite dev server and to `vite preview`. It writes the compressed file to `public/images/`, refuses anything that is not a real image (magic-byte check), sanitises the file name, and can delete a file again (`DELETE /api/images/<file>`).
+- The same plugin serves `GET /images/<file>` straight from disk, *before* Vite's static handler. Vite caches the public directory when it starts, so a photograph written a second ago would otherwise be answered with `index.html` and appear broken until a restart. Now an upload shows up in the same breath as the save.
 - `src/services/localImages.js` is the browser side. If the endpoint is not there, it quietly returns nothing and the app keeps working exactly as before.
 - The media record (`id`, `path`, `thumbPath`, dimensions) is stored with your content in IndexedDB, so the reference survives a refresh; the bytes on disk survive a dev-server restart, a rebuild and a `git push`.
 - `npm run build` copies `public/` into `dist/`, so `dist/images/…` ships with the site.
@@ -110,7 +111,11 @@ Nothing in the editor is decorative: every control writes to the content documen
 
 **Gallery** — as many albums as you like. Each album has a title, subtitle, description, cover, categories, tags and its own layout (editorial grid, masonry, classic grid, asymmetric collage, full-width). Photographs support captions, dates, locations, alt text, replacement, reordering, bulk selection and deletion. Drag files straight onto the upload area; multiple selection is supported. Fullscreen viewer has keyboard navigation, thumbnails, slideshow and swipe. Large albums render progressively (60 photographs at a time) with lazy-loaded thumbnails.
 
-**Memories** — a memory is a story, not a photo. Title, date, date label, location, category, tags, rich-text story, cover, **as many photographs as it needs**, and optional video. Clicking a memory opens its detail page with the full collection. Everything stays editable; nothing has to be deleted and recreated.
+**Memories — a personal visual diary.** A memory is a page, not an album. Each one has a cover photograph, its own title, date (and/or a date written in words), place, a short line for the archive and a full story. Between the photographs you can write paragraphs, and every photograph is given its own weight on the page: **Full** (edge to edge), **Wide**, **Half** (two side by side), **Third** (three in a row) or **Portrait** (narrow, set to one side, alternating left and right). Photographs carry their own caption, date and place, which are printed under them as plates. Drag the handle to reorder anything; the page is saved exactly as composed. Each memory ends with earlier/later navigation, so the archive reads like a diary.
+
+The archive itself is an editorial mosaic: every memory takes a different width, crop and vertical offset, with its number, date, title, one paragraph and its facts — deliberately not a grid of equal tiles. A memory with no arrangement written for it still gets a designed rhythm from its photographs, so older memories open as properly composed pages.
+
+The **Memory Studio** (Memories → New memory / Edit) is one screen: the page composer on the left (multi-file upload or photographs from the library, cover selection, caption and alt text per photograph, paragraph blocks between photographs, per-photograph size, drag-and-drop order) and the writing on the right (title, date, place, card line, rich-text story, page rhythm, visibility, featured flag, tags). Duplicate and delete live here and in the archive list. Nothing is templated: no categories, no preset titles, no fixed number of entries.
 
 **Thoughts** — long-form writing with a real (small) rich-text toolbar, subtitle, date, category, tags, attached photographs and an editorial reading layout with previous/next navigation. Search and tag filters.
 

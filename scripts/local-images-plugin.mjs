@@ -10,6 +10,11 @@
  *   POST   /api/images          -> writes public/images/<name>.webp
  *   DELETE /api/images/<file>   -> removes that file again
  *
+ * It also serves GET /images/<file> straight from disk. Vite's static handler
+ * caches the public directory when the server starts, so a photograph written
+ * a moment ago would answer with index.html (and show as a broken image) until
+ * the next restart. Serving uploads ourselves removes that gap.
+ *
  * Files live in the repository (`public/images/`), so they survive a refresh, a
  * dev-server restart, `npm run build` (Vite copies public/ into dist/) and a
  * push to GitHub. When the app is deployed to a static host there is no
@@ -19,8 +24,8 @@
  * Deliberately dependency-free: node:fs, node:path, node:crypto only.
  */
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
+import { createReadStream, existsSync } from 'node:fs';
+import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export const IMAGE_ROUTE = '/api/images';
@@ -40,6 +45,18 @@ const EXT_BY_TYPE = {
 };
 
 const SAFE_EXT = /^(webp|jpe?g|png|gif|avif|svg|mp4|webm)$/i;
+
+const CONTENT_TYPES = {
+  webp: 'image/webp',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  avif: 'image/avif',
+  svg: 'image/svg+xml',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+};
 
 /** "My Holiday (2).JPG" -> "my-holiday-2" */
 export function safeBaseName(name = '') {
@@ -117,6 +134,61 @@ async function countImages(dir) {
   } catch {
     return 0;
   }
+}
+
+/**
+ * Serves uploaded files from the image directories, ahead of Vite's static
+ * handler, so a photograph written seconds ago is never answered with the SPA
+ * shell. Only flat, known-extension file names are served.
+ */
+export function createImageFileServer({ targets = DEFAULT_TARGETS, mount = '/images' } = {}) {
+  const resolved = resolveTargets(Array.isArray(targets) ? targets : [targets]);
+  const prefix = mount.endsWith('/') ? mount : `${mount}/`;
+
+  return async function imageFileServer(req, res, next) {
+    const method = (req.method || 'GET').toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD') {
+      if (typeof next === 'function') next();
+      return;
+    }
+    const url = (req.url || '/').split('?')[0];
+    if (!url.startsWith(prefix)) {
+      if (typeof next === 'function') next();
+      return;
+    }
+    const file = decodeURIComponent(url.slice(prefix.length));
+    if (!file || file.includes('/') || file.includes('\\') || file.includes('..') || !SAFE_EXT.test(file.split('.').pop() || '')) {
+      if (typeof next === 'function') next();
+      else sendJson(res, 400, { ok: false, error: 'Invalid file name.' });
+      return;
+    }
+
+    for (const target of resolved) {
+      const full = path.join(target.dir, file);
+      if (!full.startsWith(target.dir)) continue;
+      let info;
+      try {
+        info = await stat(full);
+      } catch {
+        continue;
+      }
+      if (!info.isFile()) continue;
+      const ext = (file.split('.').pop() || '').toLowerCase().replace(/^jpeg$/, 'jpg');
+      res.statusCode = 200;
+      res.setHeader('content-type', CONTENT_TYPES[ext] || 'application/octet-stream');
+      res.setHeader('content-length', String(info.size));
+      res.setHeader('cache-control', 'no-cache');
+      if (method === 'HEAD') {
+        res.end();
+        return;
+      }
+      createReadStream(full).on('error', () => res.destroy()).pipe(res);
+      return;
+    }
+
+    if (typeof next === 'function') next();
+    else sendJson(res, 404, { ok: false, error: 'Not found.' });
+  };
 }
 
 /**
@@ -240,12 +312,16 @@ export function localImages({ route = IMAGE_ROUTE, targets = DEFAULT_TARGETS } =
   return {
     name: 'unwritten:local-images',
     configureServer(server) {
+      // Registered before Vite's static middleware: uploads must be readable the
+      // instant they are written.
+      server.middlewares.use(createImageFileServer({ targets }));
       server.middlewares.use(route, createImageHandler({ targets }));
     },
     configurePreviewServer(server) {
       const previewTargets = existsSync(path.resolve(process.cwd(), 'dist'))
         ? [...targets, 'dist/images']
         : targets;
+      server.middlewares.use(createImageFileServer({ targets: previewTargets }));
       server.middlewares.use(route, createImageHandler({ targets: previewTargets }));
     },
   };

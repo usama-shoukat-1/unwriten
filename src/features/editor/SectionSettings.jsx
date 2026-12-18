@@ -103,15 +103,16 @@ export function SectionSettings() {
           <Disclosure title="Memories" defaultOpen>
             <Segmented
               label="Layout"
-              value={c.variant || 'grid'}
+              value={c.variant === 'list' ? 'list' : 'editorial'}
               onChange={(variant) => patchContent({ variant })}
               options={[
-                { value: 'grid', label: 'Cards' },
-                { value: 'list', label: 'List' },
+                { value: 'editorial', label: 'Editorial mosaic' },
+                { value: 'list', label: 'Index' },
               ]}
+              hint="The mosaic varies width, height and offset for every memory."
             />
             <Slider label="Limit on home page" value={c.limit || 0} min={0} max={24} onChange={(limit) => patchContent({ limit })} hint="0 shows everything." />
-            <Toggle label="Feature starred memories" checked={c.showFeatured !== false} onChange={(showFeatured) => patchContent({ showFeatured })} />
+            <Toggle label="Highlight featured memories" checked={c.showFeatured !== false} onChange={(showFeatured) => patchContent({ showFeatured })} />
             <Button size="sm" variant="outline" onClick={() => setManager('memories')}>Manage memories</Button>
           </Disclosure>
         ) : null}

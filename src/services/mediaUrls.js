@@ -14,7 +14,13 @@ export function resolveMediaUrl(mediaId, { thumb = false } = {}) {
   if (cache.has(key)) return cache.get(key);
   const promise = getArchive()
     .resolveUrl(mediaId, { thumb })
-    .catch(() => null);
+    .catch(() => null)
+    .then((url) => {
+      // A miss during start-up (media store still opening) must not be
+      // remembered, or the photograph stays a placeholder until a reload.
+      if (!url) cache.delete(key);
+      return url;
+    });
   cache.set(key, promise);
   if (cache.size > MAX) {
     const first = cache.keys().next().value;

@@ -381,10 +381,98 @@ try {
   await click(byText('.media-picker-foot button', 'photographs'));
   await sleep(300);
   check('a memory can hold multiple photographs', () => {
-    const panels = [...document.querySelectorAll('.modal-panel')];
-    const editor = panels.find((panel) => /Photographs \(2\)/.test(panel.textContent || ''));
-    if (!editor) throw new Error(`photograph count not updated: ${panels.map((panel) => (panel.textContent || '').slice(0, 60)).join(' | ')}`);
+    const blocks = document.querySelectorAll('.memory-studio-modal .studio-block.is-photo');
+    if (blocks.length !== 2) throw new Error(`composer lists ${blocks.length} photographs, expected 2`);
   });
+
+  // Write the memory: title, a paragraph between the photographs, a weight, a cover
+  const studioPanel = () => document.querySelector('.memory-studio-modal .modal-panel');
+  const typeIntoArea = async (area, value) => {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+    setter.call(area, value);
+    area.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await sleep(80);
+  };
+  const dragBlock = async (fromRow, toRow) => {
+    const transfer = {
+      effectAllowed: '',
+      dropEffect: '',
+      data: {},
+      setData(key, value) {
+        this.data[key] = value;
+      },
+      getData(key) {
+        return this.data[key] || '';
+      },
+    };
+    const fire = (node, type) => {
+      const event = new window.Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'dataTransfer', { value: transfer });
+      node.dispatchEvent(event);
+    };
+    fire(fromRow.querySelector('.studio-grip'), 'dragstart');
+    await sleep(60);
+    fire(toRow, 'dragover');
+    await sleep(40);
+    fire(toRow, 'drop');
+    await sleep(160);
+  };
+
+  const memoryTitleInput = document.querySelector('.studio-col--side input.input');
+  await typeInto(memoryTitleInput, 'Smoke test memory');
+  check('the studio title is editable', () => {
+    if (!(studioPanel()?.textContent || '').includes('Smoke test memory')) throw new Error('title did not update the studio');
+  });
+
+  await click(byText('.studio-add-row button', 'Paragraph at the end'));
+  await waitFor('a paragraph block in the composer', () => document.querySelector('.studio-block.is-text textarea'));
+  await typeIntoArea(document.querySelector('.studio-block.is-text textarea'), 'A paragraph written between the photographs.');
+  check('paragraphs can be written between photographs', () => {
+    const blocks = document.querySelectorAll('.studio-block');
+    if (blocks.length !== 3) throw new Error(`${blocks.length} blocks, expected 3`);
+    if (!document.querySelector('.studio-block.is-text textarea')?.value.includes('between the photographs')) {
+      throw new Error('paragraph text was not stored');
+    }
+  });
+
+  const secondPhotoBlock = document.querySelectorAll('.studio-block.is-photo')[1];
+  const fullSize = [...secondPhotoBlock.querySelectorAll('.studio-size')].find((node) => node.textContent.trim() === 'Full');
+  await click(fullSize);
+  check('a photograph can be given its own weight', () => {
+    if (!fullSize.classList.contains('is-active')) throw new Error('size choice not applied');
+  });
+
+  await dragBlock(document.querySelectorAll('.studio-block')[2], document.querySelectorAll('.studio-block')[0]);
+  check('blocks reorder by dragging', () => {
+    const first = document.querySelectorAll('.studio-block')[0];
+    if (!first.classList.contains('is-text')) throw new Error('the paragraph did not move to the top');
+  });
+
+  const coverChoices = [...document.querySelectorAll('.studio-cover')];
+  await click(coverChoices[1]);
+  check('any photograph can be the cover', () => {
+    const active = document.querySelector('.studio-cover.is-active');
+    if (!active) throw new Error('no active cover');
+    if (!active.querySelector('.studio-cover-no')?.textContent.includes('02')) throw new Error('second photograph was not chosen');
+  });
+
+  await click(document.querySelector('.studio-block.is-photo [aria-label="Remove from this memory"]'));
+  check('a photograph can be removed from the page', () => {
+    if (document.querySelectorAll('.studio-block.is-photo').length !== 1) throw new Error('photograph was not removed');
+    if (!document.querySelector('.studio-block.is-text')?.textContent.includes('between the photographs')) {
+      throw new Error('removing a photograph also destroyed the paragraph');
+    }
+  });
+
+  await click(byText('.studio-drop button', 'From library'));
+  await waitFor('library picker again', () => document.querySelectorAll('.media-tile').length >= 1);
+  await click(document.querySelector('.media-tile'));
+  await click(byText('.media-picker-foot button', 'photograph'));
+  await sleep(250);
+  check('a photograph can be added back to the page', () => {
+    if (document.querySelectorAll('.studio-block.is-photo').length !== 2) throw new Error('photograph was not added back');
+  });
+
   // Close every open dialog (memory editor, then the manager).
   for (const doneButton of [...document.querySelectorAll('.modal-foot button')].filter((node) => node.textContent.trim() === 'Done')) {
     await click(doneButton);
@@ -398,6 +486,55 @@ try {
     const memory = mirror.memories.find((item) => item.photos.length >= 2);
     if (!memory) throw new Error('no memory with two photographs in the saved document');
   });
+  check('the composed memory page is stored with the document', () => {
+    const mirror = JSON.parse(localStorage.getItem('unwritten:content-mirror') || 'null');
+    const memory = mirror.memories.find((item) => item.title === 'Smoke test memory');
+    if (!memory) throw new Error('the memory was not saved');
+    if (memory.photos.length !== 2) throw new Error(`saved with ${memory.photos.length} photographs`);
+    if (!memory.story?.some((block) => block.type === 'text' && block.text.includes('between the photographs'))) {
+      throw new Error('the paragraph between photographs was not saved');
+    }
+    if (!memory.story?.some((block) => block.type === 'photo' && block.size === 'full')) throw new Error('the chosen weight was not saved');
+    if (memory.coverPhotoId !== memory.photos[0].id) throw new Error('the chosen cover was not saved');
+  });
+
+  // ...and removed again, without touching anything else
+  await click(byText('.manager-launch-row', 'Memories'));
+  await waitFor('memory manager reopened', () => byText('button', '+ New memory'));
+  const smokeRow = [...document.querySelectorAll('.memory-manager-list .manager-row')].find((row) =>
+    row.textContent.includes('Smoke test memory'),
+  );
+  check('the written memory appears in the archive with its facts', () => {
+    if (!smokeRow) throw new Error('memory missing from the manager');
+    if (!smokeRow.textContent.includes('2 photographs')) throw new Error('photograph count wrong');
+    if (!smokeRow.textContent.includes('1 paragraph')) throw new Error('paragraph count wrong');
+  });
+
+  await click(smokeRow.querySelector('[aria-label="Duplicate memory"]'));
+  await sleep(300);
+  for (const doneButton of [...document.querySelectorAll('.modal-foot button')].filter((node) => node.textContent.trim() === 'Done')) {
+    await click(doneButton);
+  }
+  await sleep(200);
+  check('a memory can be duplicated', () => {
+    const rows = [...document.querySelectorAll('.memory-manager-list .manager-row')];
+    if (!rows.some((row) => row.textContent.includes('Smoke test memory (copy)'))) throw new Error('no copy in the manager');
+  });
+
+  const copyRow = [...document.querySelectorAll('.memory-manager-list .manager-row')].find((row) =>
+    row.textContent.includes('(copy)'),
+  );
+  await click(copyRow.querySelector('[aria-label="Delete memory"]'));
+  await waitFor('delete confirmation', () => byText('.modal-foot button', 'Delete memory'));
+  await click(byText('.modal-foot button', 'Delete memory'));
+  await sleep(300);
+  check('the duplicate can be deleted and the original survives', () => {
+    const rows = [...document.querySelectorAll('.memory-manager-list .manager-row')];
+    if (rows.some((row) => row.textContent.includes('(copy)'))) throw new Error('copy was not deleted');
+    if (!rows.some((row) => row.textContent.includes('Smoke test memory'))) throw new Error('the original was deleted too');
+  });
+  await click(document.querySelector('.modal-close'));
+  await sleep(200);
 
   // Sample content runs the real import pipeline (fetch → compress → store)
   await click(byText('.editor-tab', 'Archive'));

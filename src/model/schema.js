@@ -1,4 +1,5 @@
 import { uid, slugify, uniqueSlug } from '../lib/id.js';
+import { normalizeStoryBlock, STORY_LAYOUTS } from './story.js';
 
 /**
  * THE UNWRITTEN content model.
@@ -166,7 +167,12 @@ export function createMemory(overrides = {}) {
     date: new Date().toISOString().slice(0, 10),
     dateLabel: '',
     location: '',
+    excerpt: '',
     description: '',
+    // Composition of the memory page: 'editorial' | 'immersive' | 'diary'.
+    storyLayout: 'editorial',
+    // Ordered page blocks: photographs and paragraphs between them.
+    story: [],
     category: '',
     tags: [],
     coverPhotoId: null,
@@ -175,6 +181,7 @@ export function createMemory(overrides = {}) {
     visible: true,
     featured: false,
     createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
     ...overrides,
   };
 }
@@ -334,7 +341,7 @@ export function defaultSectionContent(type) {
     case 'gallery':
       return { variant: 'editorial', albumIds: [], showFilters: true, showAlbumMeta: true };
     case 'memories':
-      return { variant: 'grid', limit: 0, showFeatured: true };
+      return { variant: 'editorial', limit: 0, showFeatured: true };
     case 'thoughts':
       return { variant: 'editorial', limit: 0 };
     case 'journey':
@@ -479,7 +486,16 @@ export function normalizeMemory(raw = {}) {
     caption: ensureString(v.caption),
   }));
   memory.tags = ensureTags(raw.tags);
-  memory.description = ensureString(raw.description ?? raw.story);
+  // Older documents stored the story in `story` as text; `description` is the
+  // canonical prose field now, so only fall back when it is missing.
+  memory.description = ensureString(raw.description ?? (typeof raw.story === 'string' ? raw.story : ''));
+  memory.excerpt = ensureString(raw.excerpt);
+  memory.storyLayout = STORY_LAYOUTS.includes(raw.storyLayout) ? raw.storyLayout : 'editorial';
+  const photoIds = new Set(memory.photos.map((photo) => photo.id));
+  memory.story = asArray(raw.story)
+    .map(normalizeStoryBlock)
+    .filter(Boolean)
+    .filter((block) => block.type !== 'photo' || photoIds.has(block.photoId));
   if (memory.coverPhotoId && !memory.photos.some((p) => p.id === memory.coverPhotoId)) {
     memory.coverPhotoId = memory.photos[0]?.id || null;
   }

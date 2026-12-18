@@ -1,4 +1,5 @@
 import { truncate } from '../lib/format.js';
+import { storyFromPhotos, syncStoryWithPhotos } from './story.js';
 
 export const albumCoverPhoto = (album) => {
   if (!album?.photos?.length) return null;
@@ -52,6 +53,71 @@ export const visibleMemories = (content) => (content.memories || []).filter((mem
 
 export const sortedMemories = (content) =>
   [...visibleMemories(content)].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+/* ------------------------------------------------------------------ */
+/* Memories                                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The ordered page of a memory. Authored blocks win; anything else falls back to
+ * a rhythm derived from the photographs, so old memories still get a designed
+ * layout and new photographs never silently disappear from the page.
+ */
+export const memoryStory = (memory) => {
+  if (!memory) return [];
+  const photos = memory.photos || [];
+  if (!(memory.story || []).length) {
+    return storyFromPhotos(photos, { excludePhotoId: memory.coverPhotoId || photos[0]?.id || null });
+  }
+  return syncStoryWithPhotos(memory.story, photos);
+};
+
+/**
+ * The page flow excludes the cover photograph — it is already the hero of the
+ * page, so repeating it directly below would read as a mistake. Its caption
+ * stays with the hero.
+ */
+export const memoryFlowStory = (memory) => {
+  const coverId = memoryCoverPhoto(memory)?.id || null;
+  return memoryStory(memory).filter((block) => !(block.type === 'photo' && block.photoId === coverId));
+};
+
+export const memoryPhotoCount = (memory) => (memory?.photos || []).length;
+
+const stripMarkup = (html = '') =>
+  String(html)
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** The one-line description used on cards: custom excerpt first, then the story. */
+export const memoryExcerpt = (memory, length = 190) => {
+  const custom = String(memory?.excerpt || '').trim();
+  if (custom) return custom;
+  return truncate(stripMarkup(memory?.description || ''), length);
+};
+
+export const memoryPlainStory = (memory) => stripMarkup(memory?.description || '');
+
+/** Where this memory sits in the diary, for the prev/next navigation. */
+export const adjacentMemories = (content, id) => {
+  const list = sortedMemories(content);
+  const index = list.findIndex((memory) => memory.id === id);
+  if (index === -1) return { index: -1, total: list.length, previous: null, next: null };
+  return {
+    index,
+    total: list.length,
+    previous: list[index - 1] || null,
+    next: list[index + 1] || null,
+  };
+};
 
 export const visibleThoughts = (content) => (content.thoughts || []).filter((thought) => thought.visible !== false);
 

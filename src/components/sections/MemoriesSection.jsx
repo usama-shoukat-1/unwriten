@@ -1,34 +1,41 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { MaybeHeader } from './SectionHeader.jsx';
 import { Img } from '../common/Img.jsx';
 import { Link } from '../../lib/router.jsx';
 import { useEditor } from '../../state/EditorProvider.jsx';
-import { memoryCoverPhoto, sortedMemories } from '../../model/selectors.js';
-import { formatDate } from '../../lib/format.js';
-import { truncate } from '../../lib/format.js';
+import {
+  memoryCoverPhoto,
+  memoryExcerpt,
+  memoryPhotoCount,
+  sortedMemories,
+} from '../../model/selectors.js';
+import { formatDate, formatCount } from '../../lib/format.js';
 import { SectionEmpty } from '../common/SectionEmpty.jsx';
 
+/** Roman numerals give the grid its editorial plate numbering. */
+const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii', 'xiii', 'xiv', 'xv', 'xvi', 'xvii', 'xviii', 'xix', 'xx'];
+const roman = (n) => ROMAN[n - 1] || String(n);
+
+/**
+ * MEMORIES — an editorial mosaic.
+ *
+ * Deliberately not a gallery: plates vary in width, height and vertical offset,
+ * each one is a composed page (number, date, title, one paragraph, place) and
+ * the photographs are cropped to different proportions. The rhythm is fixed per
+ * position so the section always looks designed, never tiled.
+ */
 export function MemoriesSection({ section, content, hideHeader = false }) {
   const { editing, openManager } = useEditor();
-  const [category, setCategory] = useState('');
-  const variant = section.content.variant || 'grid';
-  const limit = Number(section.content.limit) || 0;
+  const variant = section.content?.variant || 'editorial';
+  const limit = Number(section.content?.limit) || 0;
 
-  const memories = useMemo(() => {
-    const all = sortedMemories(content);
-    return category ? all.filter((memory) => memory.category === category) : all;
-  }, [content, category]);
-
-  const categories = useMemo(
-    () => [...new Set(content.memories.map((memory) => memory.category).filter(Boolean))],
-    [content.memories],
-  );
-
+  const memories = useMemo(() => sortedMemories(content), [content]);
   const shown = limit ? memories.slice(0, limit) : memories;
 
   return (
     <>
-      <MaybeHeader show={hideHeader}
+      <MaybeHeader
+        show={hideHeader}
         section={section}
         aside={
           !editing ? (
@@ -38,19 +45,6 @@ export function MemoriesSection({ section, content, hideHeader = false }) {
           ) : null
         }
       />
-
-      {categories.length > 1 ? (
-        <div className="filter-bar">
-          <button type="button" className={`chip ${!category ? 'is-active' : ''}`} onClick={() => setCategory('')}>
-            All
-          </button>
-          {categories.map((item) => (
-            <button key={item} type="button" className={`chip ${category === item ? 'is-active' : ''}`} onClick={() => setCategory(item)}>
-              {item}
-            </button>
-          ))}
-        </div>
-      ) : null}
 
       {shown.length === 0 ? (
         content.memories.length === 0 ? (
@@ -68,88 +62,108 @@ export function MemoriesSection({ section, content, hideHeader = false }) {
             hint={editing ? 'Each memory can hold as many photographs as the day deserves.' : null}
           />
         ) : (
-          <div className="section-empty">
-            Nothing in this view.{' '}
-            <button type="button" className="text-link" onClick={() => setCategory('')}>
-              Show all memories
-            </button>
-          </div>
+          <div className="section-empty">Nothing here yet.</div>
         )
       ) : variant === 'list' ? (
-        <div className="memory-list">
-          {shown.map((memory) => {
-            const cover = memoryCoverPhoto(memory);
-            return (
-              <Link key={memory.id} to={`/memories/${memory.id}`} className="memory-row">
-                {cover ? <Img mediaId={cover.mediaId} url={cover.url} alt={memory.title} ratio="1 / 1" /> : <span className="memory-row-noimg" />}
-                <span>
-                  <span className="memory-row-title">{memory.title}</span>
-                  <span className="memory-card-desc" style={{ display: 'block' }}>
-                    {truncate(memory.description, 140)}
-                  </span>
-                </span>
-                <span className="memory-row-date">
-                  {formatDate(memory.date)}
-                  {memory.location ? <>{` · ${memory.location}`}</> : null}
-                </span>
-              </Link>
-            );
-          })}
-        </div>
+        <MemoryIndex memories={shown} />
       ) : (
-        <div
-          className="memory-grid"
-          style={{ '--cols': section.layout.columns || 3, '--grid-gap': `${section.layout.gap || 30}px`, '--aspect': section.layout.aspect || '4 / 3' }}
-        >
-          {shown.map((memory, index) => {
-            const cover = memoryCoverPhoto(memory);
-            const featured = section.content.showFeatured !== false && memory.featured;
-            return (
-              <Link
-                key={memory.id}
-                to={`/memories/${memory.id}`}
-                className={`memory-card ${featured ? 'is-featured' : ''}`}
-                style={{ '--reveal-delay': `${Math.min(index, 8) * 55}ms` }}
-              >
-                {cover ? (
-                  <Img mediaId={cover.mediaId} url={cover.url} alt={memory.title} sizes="(max-width: 640px) 100vw, 50vw" />
-                ) : (
-                  <span className="album-empty-cover">
-                    <span className="eyebrow">No photographs yet</span>
-                  </span>
-                )}
-                {memory.category ? <span className="memory-card-badge">{memory.category}</span> : null}
-                <span className="memory-card-meta">
-                  <span>{formatDate(memory.date)}</span>
-                  {memory.location ? (
-                    <>
-                      <span className="dot" />
-                      <span>{memory.location}</span>
-                    </>
-                  ) : null}
-                  {memory.photos?.length ? (
-                    <>
-                      <span className="dot" />
-                      <span>{memory.photos.length} photos</span>
-                    </>
-                  ) : null}
-                </span>
-                <span className="memory-card-title">{memory.title}</span>
-                <span className="memory-card-desc">{truncate(memory.description, 160)}</span>
-              </Link>
-            );
-          })}
+        <div className="memory-mosaic">
+          {shown.map((memory, index) => (
+            <MemoryPlate key={memory.id} memory={memory} index={index} />
+          ))}
         </div>
       )}
 
       {limit && memories.length > limit && !editing ? (
-        <div className="row-center">
+        <div className="row-center memory-more">
           <Link className="btn btn-ghost" to={`/s/${section.slug}`}>
-            View all {memories.length} memories
+            Read all {memories.length} memories
           </Link>
         </div>
       ) : null}
     </>
+  );
+}
+
+function MemoryPlate({ memory, index }) {
+  const cover = memoryCoverPhoto(memory);
+  const count = memoryPhotoCount(memory);
+  const desc = memoryExcerpt(memory, 200);
+  const plate = index % 6;
+  const featured = Boolean(memory.featured);
+
+  return (
+    <Link
+      to={`/memories/${memory.id}`}
+      className={`memory-plate ${featured ? 'is-featured' : ''}`}
+      data-plate={plate}
+      style={{ '--reveal-delay': `${Math.min(index, 8) * 70}ms` }}
+    >
+      <span className="memory-plate-media">
+        {cover ? (
+          <Img
+            mediaId={cover.mediaId}
+            url={cover.url}
+            alt={cover.alt || cover.caption || memory.title}
+            sizes={plate === 0 || plate === 3 || plate === 5 ? '(max-width: 900px) 100vw, 58vw' : '(max-width: 900px) 100vw, 36vw'}
+          />
+        ) : (
+          <span className="memory-plate-blank">
+            <span className="memory-plate-blank-mark">❦</span>
+            <span className="eyebrow">No photographs yet</span>
+          </span>
+        )}
+        <span className="memory-plate-wash" aria-hidden="true" />
+      </span>
+
+      <span className="memory-plate-copy">
+        <span className="memory-plate-kicker">
+          <span className="memory-plate-no">{roman(index + 1)}</span>
+          <span className="memory-plate-rule" aria-hidden="true" />
+          <span className="memory-plate-date">{memory.dateLabel || formatDate(memory.date)}</span>
+        </span>
+
+        <span className="memory-plate-title">{memory.title}</span>
+
+        {desc ? <span className="memory-plate-desc">{desc}</span> : null}
+
+        <span className="memory-plate-foot">
+          {memory.location ? <span className="memory-plate-place">{memory.location}</span> : null}
+          <span className="memory-plate-count">{formatCount(count, 'photograph')}</span>
+          <span className="memory-plate-more">
+            Read the memory <span aria-hidden="true">→</span>
+          </span>
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+function MemoryIndex({ memories }) {
+  return (
+    <ol className="memory-index">
+      {memories.map((memory, index) => {
+        const cover = memoryCoverPhoto(memory);
+        return (
+          <li key={memory.id}>
+            <Link to={`/memories/${memory.id}`} className="memory-index-row">
+              <span className="memory-index-no">{String(index + 1).padStart(2, '0')}</span>
+              <span className="memory-index-thumb">
+                {cover ? <Img mediaId={cover.mediaId} url={cover.url} alt="" ratio="1 / 1" thumb /> : null}
+              </span>
+              <span className="memory-index-main">
+                <span className="memory-index-title">{memory.title}</span>
+                <span className="memory-index-desc">{memoryExcerpt(memory, 130)}</span>
+              </span>
+              <span className="memory-index-side">
+                <span>{memory.dateLabel || formatDate(memory.date)}</span>
+                {memory.location ? <span className="memory-index-place">{memory.location}</span> : null}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

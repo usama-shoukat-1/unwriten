@@ -8,6 +8,7 @@
  * rather than writing a duplicate into public/images/.
  */
 import { createAlbum, createChapter, createGoal, createMemory, createPhoto, createThought } from './schema.js';
+import { createStoryPhoto, createStoryText } from './story.js';
 
 const FILES = [
   { key: 'hero', path: 'sample/hero.webp' },
@@ -99,30 +100,55 @@ export async function createSampleCollections(adapter, onProgress) {
     ...roomPhotos.slice(0, 2).map((item) => ({ ...item })),
   ]);
 
+  /** Compose a page: { i: photoIndex, size } or { text }. */
+  const storyOf = (photos, steps) =>
+    steps
+      .map((step) => {
+        if (step.text) return createStoryText(step.text);
+        const item = photos[step.i];
+        return item ? createStoryPhoto(item.id, step.size) : null;
+      })
+      .filter(Boolean);
+
   const memories = [
     createMemory({
       title: 'The last morning in Reykjavík',
       date: '2023-03-18',
       location: 'Reykjavík, Iceland',
-      category: 'Travel',
       tags: ['iceland', 'departure'],
       featured: true,
+      excerpt:
+        'The coffee was bad and the sky was the colour of a held breath. We had ten hours before the flight and nothing to do with them.',
+      storyLayout: 'editorial',
       description:
         '<p>We woke before the alarm because the light was doing something strange to the ceiling. The coffee was bad and the sky was the colour of a held breath.</p><p>I have photographs of almost none of it, which is how I know it mattered.</p>',
       photos: reykjavikPhotos,
       coverPhotoId: reykjavikPhotos[0]?.id || null,
+      story: storyOf(reykjavikPhotos, [
+        { i: 1, size: 'wide' },
+        { text: 'We walked out to the water without deciding to. The wind made the conversation shorter than it wanted to be, and we let it.' },
+        { i: 2, size: 'full' },
+        { text: 'By the time we came back the light had changed twice. That was the whole of the day, and it was enough.' },
+      ]),
       sample: true,
     }),
     createMemory({
       title: 'A day worth remembering',
       date: '2024-06-09',
       location: 'Home',
-      category: 'Ordinary days',
       tags: ['home', 'summer'],
+      excerpt: 'No occasion, no plan. Bread, a long walk, a book I did not finish.',
+      storyLayout: 'diary',
       description:
         '<p>No occasion, no plan. Bread, a long walk, a book I did not finish. These are the days the archive is really for — the ones that would leave no trace otherwise.</p>',
       photos: dayPhotos,
       coverPhotoId: dayPhotos[0]?.id || null,
+      story: storyOf(dayPhotos, [
+        { i: 1, size: 'portrait' },
+        { text: 'The chair by the window has a dent in it the shape of an afternoon. I keep meaning to photograph the dent itself.' },
+        { i: 2, size: 'half' },
+        { i: 0, size: 'half' },
+      ]),
       sample: true,
     }),
   ];
