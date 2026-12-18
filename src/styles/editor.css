@@ -1437,8 +1437,10 @@ html[data-preview='true'] .section { outline: none !important; }
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 10px 14px;
 }
+
+.studio-drop-actions { display: flex; align-items: center; gap: 8px; }
 
 .studio-drop-copy strong { font-size: 0.82rem; font-weight: 500; }
 
@@ -1666,6 +1668,8 @@ html[data-preview='true'] .section { outline: none !important; }
 
 @media (max-width: 720px) {
   .memory-studio-modal .modal-panel { height: 96vh; max-height: 96vh; }
+  .studio-head { flex-direction: column; gap: 7px; }
+  .studio-meta { order: 2; }
   .studio-foot { flex-direction: column; align-items: stretch; }
   .studio-foot-hint { display: none; }
   .studio-caption-row { grid-template-columns: 1fr; }

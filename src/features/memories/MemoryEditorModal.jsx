@@ -173,11 +173,11 @@ function MemoryStudio({ memory, memoryId, onClose }) {
               />
               <div className="studio-drop-copy">
                 <strong>Drop photographs here</strong>
-                <span className="muted tiny">or</span>
-                <div className="row gap-8">
+                <div className="studio-drop-actions">
                   <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={busy}>
                     {busy ? 'Uploading…' : 'Choose files'}
                   </Button>
+                  <span className="muted tiny">or</span>
                   <Button size="sm" variant="ghost" onClick={addFromLibrary}>
                     From library
                   </Button>
