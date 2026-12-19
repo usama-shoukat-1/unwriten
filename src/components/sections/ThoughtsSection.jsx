@@ -89,17 +89,17 @@ export function ThoughtsSection({ section, content, hideHeader = false }) {
           </div>
         )
       ) : variant === 'list' ? (
-        <div className="memory-list">
+        <div className="thought-list">
           {thoughts.map((thought) => (
-            <Link key={thought.id} to={`/thoughts/${thought.id}`} className="memory-row">
+            <Link key={thought.id} to={`/thoughts/${thought.id}`} className="thought-row">
               <span />
               <span>
-                <span className="memory-row-title">{thought.title}</span>
-                <span className="memory-card-desc" style={{ display: 'block' }}>
+                <span className="thought-row-title">{thought.title}</span>
+                <span className="thought-row-desc">
                   {thoughtExcerpt(thought, 150)}
                 </span>
               </span>
-              <span className="memory-row-date">{formatDate(thought.date)}</span>
+              <span className="thought-row-date">{formatDate(thought.date)}</span>
             </Link>
           ))}
         </div>

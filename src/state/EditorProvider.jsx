@@ -49,6 +49,12 @@ export function EditorProvider({ children }) {
 
   const draftRef = useRef(null);
   const lastHistory = useRef({ key: null, time: 0 });
+  // The document that a live (non-editing) change is applied to. Kept in a ref
+  // so two quick clicks cannot both read the same stale version.
+  const liveRef = useRef(content);
+  useEffect(() => {
+    liveRef.current = content;
+  }, [content]);
 
   draftRef.current = draft;
 
@@ -322,9 +328,46 @@ export function EditorProvider({ children }) {
       update((c) => ({
         ...c,
         [key]: (c[key] || []).filter((entry) => entry.id !== id),
-        ...(key === 'memories' ? { chapters: c.chapters.map((chapter) => ({ ...chapter, memoryIds: chapter.memoryIds.filter((mid) => mid !== id) })) } : {}),
+        ...(key === 'albums'
+          ? { chapters: (c.chapters || []).map((chapter) => ({ ...chapter, albumIds: (chapter.albumIds || []).filter((albumId) => albumId !== id) })) }
+          : {}),
       })),
     [update],
+  );
+
+  /**
+   * Write a change straight to the saved archive — no Edit Mode required.
+   *
+   * Used by the Someday task manager, whose whole point is that ticking a task
+   * is one click. While Edit Mode is open the change belongs to the draft like
+   * every other edit (and is saved with the editor's Save button); otherwise it
+   * is persisted immediately and the published view updates in place.
+   */
+  const commitLive = useCallback(
+    async (updater) => {
+      if (editing) {
+        update(updater);
+        return true;
+      }
+      if (!canEdit) {
+        toast.error('Only the archive owner can change this.');
+        return false;
+      }
+      const base = liveRef.current;
+      if (!base) return false;
+      const next = typeof updater === 'function' ? updater(base) : updater;
+      if (!next || next === base) return true;
+      liveRef.current = next;
+      try {
+        await persist(next);
+        return true;
+      } catch (error) {
+        liveRef.current = content;
+        toast.error(error.message || 'That change could not be saved.');
+        return false;
+      }
+    },
+    [canEdit, content, editing, persist, toast, update],
   );
 
   /* ---------------- media picker ---------------- */
@@ -410,6 +453,7 @@ export function EditorProvider({ children }) {
       preview,
       draft,
       viewContent,
+      canEdit,
       dirty,
       saving,
       canUndo: past.length > 0,
@@ -447,6 +491,7 @@ export function EditorProvider({ children }) {
       updateCollection,
       upsertItem,
       removeItem,
+      commitLive,
       pickMedia,
       pickImage,
       resolveMediaRequest,
@@ -459,7 +504,7 @@ export function EditorProvider({ children }) {
       sidebarOpen, addTarget, mediaRequest, adapter, startEditing, closeEditing, save, discard, undo, redo,
       update, setDraft, patchSite, setTheme, patchSection, patchSectionContent, addSection, duplicateSection,
       deleteSection, moveSection, reorderSections, shiftSection, toggleSectionVisible, updateCollection,
-      upsertItem, removeItem, pickMedia, pickImage, resolveMediaRequest, manager, openManager, closeManager,
+      upsertItem, removeItem, commitLive, canEdit, pickMedia, pickImage, resolveMediaRequest, manager, openManager, closeManager,
     ],
   );
 

@@ -106,7 +106,7 @@ export function DataToolsModal({ open, onClose }) {
       const base = content || normalizeContent({});
       const next = mode === 'replace' ? pending.content : mergeContent(base, pending.content);
       await applyContent(next);
-      toast.success(`Imported ${formatCount(pending.report.memories || 0, 'memory', 'memories')} and ${formatCount(pending.report.photos || pending.report.media || 0, 'photograph')}.`);
+      toast.success(`Imported ${formatCount(pending.report.albums || 0, 'album')}, ${formatCount(pending.report.photos || pending.report.media || 0, 'photograph')} and ${formatCount(pending.report.goals || 0, 'task')}.`);
       if (failures.length) {
         toast.error(`${formatCount(failures.length, 'file')} could not be restored. The entries are safe; re-add those photographs in Edit Mode.`);
       }
@@ -226,9 +226,9 @@ export function DataToolsModal({ open, onClose }) {
             <div className="import-preview">
               <p className="small">
                 <strong>{pending.type === 'legacy' ? 'Old backup detected' : 'THE UNWRITTEN backup'}</strong> —{' '}
-                {formatCount(pending.report.memories || pending.report.moments || 0, 'memory', 'memories')},{' '}
-                {formatCount(pending.report.thoughts || 0, 'thought')}, {formatCount(pending.report.goals || 0, 'goal')},{' '}
-                {formatCount(pending.report.media ?? pending.report.photos ?? 0, 'photograph')}.
+                {formatCount(pending.report.albums || pending.report.memories || 0, 'album')},{' '}
+                {formatCount(pending.report.thoughts || 0, 'thought')}, {formatCount(pending.report.goals || 0, 'task')},{' '}
+                {formatCount(pending.report.photos ?? pending.report.media ?? 0, 'photograph')}.
               </p>
               <div className="row gap-8">
                 <Button variant="primary" onClick={applyImport} disabled={Boolean(busy)}>

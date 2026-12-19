@@ -81,39 +81,27 @@ export function SectionSettings() {
 
         {section.type === 'gallery' ? (
           <Disclosure title="Gallery" defaultOpen>
-            <Segmented
-              label="Layout"
-              value={c.variant || 'editorial'}
-              onChange={(variant) => patchContent({ variant })}
-              options={[
-                { value: 'editorial', label: 'Editorial' },
-                { value: 'grid', label: 'Grid' },
-                { value: 'masonry', label: 'Masonry' },
-              ]}
-              hint="Applies to albums that do not set their own layout."
+            <Slider
+              label="Columns"
+              value={c.columns || 3}
+              min={1}
+              max={5}
+              onChange={(columns) => patchContent({ columns })}
+              hint="The wall reflows to fewer columns on smaller screens."
             />
-            <Toggle label="Show filters" checked={c.showFilters !== false} onChange={(showFilters) => patchContent({ showFilters })} />
-            <Toggle label="Show album descriptions" checked={c.showAlbumMeta !== false} onChange={(showAlbumMeta) => patchContent({ showAlbumMeta })} />
-            <Toggle label="Show captions in albums" checked={c.showCaptions !== false} onChange={(showCaptions) => patchContent({ showCaptions })} />
-            <Button size="sm" variant="outline" onClick={() => setManager('albums')}>Manage albums & photographs</Button>
+            <Toggle label="Show captions under photographs" checked={c.showCaptions !== false} onChange={(showCaptions) => patchContent({ showCaptions })} />
+            <p className="muted tiny">The gallery holds individual photographs, each at its own proportions. Albums live in Memories.</p>
+            <Button size="sm" variant="outline" onClick={() => setManager('gallery')}>Manage photographs</Button>
           </Disclosure>
         ) : null}
 
         {section.type === 'memories' ? (
           <Disclosure title="Memories" defaultOpen>
-            <Segmented
-              label="Layout"
-              value={c.variant === 'list' ? 'list' : 'editorial'}
-              onChange={(variant) => patchContent({ variant })}
-              options={[
-                { value: 'editorial', label: 'Editorial mosaic' },
-                { value: 'list', label: 'Index' },
-              ]}
-              hint="The mosaic varies width, height and offset for every memory."
-            />
-            <Slider label="Limit on home page" value={c.limit || 0} min={0} max={24} onChange={(limit) => patchContent({ limit })} hint="0 shows everything." />
-            <Toggle label="Highlight featured memories" checked={c.showFeatured !== false} onChange={(showFeatured) => patchContent({ showFeatured })} />
-            <Button size="sm" variant="outline" onClick={() => setManager('memories')}>Manage memories</Button>
+            <Slider label="Limit on home page" value={c.limit || 0} min={0} max={24} onChange={(limit) => patchContent({ limit })} hint="0 shows every album." />
+            <Toggle label="Show album shortcuts" checked={c.showFilters !== false} onChange={(showFilters) => patchContent({ showFilters })} />
+            <Toggle label="Show place and photograph count" checked={c.showAlbumMeta !== false} onChange={(showAlbumMeta) => patchContent({ showAlbumMeta })} />
+            <p className="muted tiny">Each album becomes a card here and a shortcut above the shelf — both read the same album records.</p>
+            <Button size="sm" variant="outline" onClick={() => setManager('albums')}>Manage albums</Button>
           </Disclosure>
         ) : null}
 
@@ -161,10 +149,11 @@ export function SectionSettings() {
 
         {section.type === 'someday' ? (
           <Disclosure title="Someday" defaultOpen>
-            <Toggle label="Show progress on notes" checked={c.showProgress !== false} onChange={(showProgress) => patchContent({ showProgress })} />
-            <Toggle label="Show the done list" checked={c.showCompleted !== false} onChange={(showCompleted) => patchContent({ showCompleted })} />
-            <p className="muted tiny">Notes are written straight onto the page. Ticking one files it under Done, and the toast puts it back.</p>
-            <Button size="sm" variant="outline" onClick={() => setManager('goals')}>Open the full notes</Button>
+            <Toggle label="Show the progress bar" checked={c.showProgress !== false} onChange={(showProgress) => patchContent({ showProgress })} />
+            <Toggle label="Show task notes" checked={c.showNotes !== false} onChange={(showNotes) => patchContent({ showNotes })} />
+            <Toggle label="Show deadlines" checked={c.showDeadlines !== false} onChange={(showDeadlines) => patchContent({ showDeadlines })} />
+            <p className="muted tiny">Every task is a record with its own checkbox, notes and deadline. Progress is calculated from the list, never stored.</p>
+            <Button size="sm" variant="outline" onClick={() => setManager('goals')}>Open the full list</Button>
           </Disclosure>
         ) : null}
 

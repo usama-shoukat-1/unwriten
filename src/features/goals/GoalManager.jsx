@@ -1,82 +1,114 @@
 import { useState } from 'react';
 import { Button, EmptyState, IconButton } from '../../components/common/controls.jsx';
 import { useEditor } from '../../state/EditorProvider.jsx';
-import { goalStats, sortedGoals } from '../../model/selectors.js';
+import { useToast } from '../../state/ToastProvider.jsx';
+import { sortedGoals } from '../../model/selectors.js';
 import { formatDate } from '../../lib/format.js';
-import { createNote, setNoteCompleted } from './goalOps.js';
-import { GoalEditorModal } from './GoalEditorModal.jsx';
+import { createTask, reorderTasks, setTaskCompleted, taskDueState, taskStats } from './taskOps.js';
+import { TaskEditorModal } from './TaskEditorModal.jsx';
 
+/**
+ * The Archive panel for Someday: the same tasks as the page, in a plain list.
+ * Ticking here writes the same records, so progress on the page matches.
+ */
 export function GoalManager() {
-  const { draft, viewContent, update, upsertItem, updateCollection } = useEditor();
+  const { draft, viewContent, update } = useEditor();
+  const toast = useToast();
   const content = draft || viewContent;
   const [editing, setEditing] = useState(null);
-  const goals = sortedGoals(content.goals || []);
-  const stats = goalStats(content.goals || []);
+  const tasks = sortedGoals(content.goals || []);
+  const stats = taskStats(tasks);
+
+  const write = (updater) => update((c) => ({ ...c, goals: updater(c.goals || []) }));
 
   const add = () => {
-    const note = createNote('', content.goals || []);
-    upsertItem('goals', note);
-    setEditing(note.id);
+    const task = createTask('', tasks);
+    write((list) => [...list, task]);
+    setEditing(task.id);
   };
 
-  const toggle = (goal) =>
-    updateCollection('goals', (list) => list.map((item) => (item.id === goal.id ? setNoteCompleted(item, !item.completed) : item)));
+  const toggle = (task) => write((list) => list.map((item) => (item.id === task.id ? setTaskCompleted(item, !item.completed) : item)));
 
   const move = (id, direction) => {
-    update((c) => {
-      const ordered = sortedGoals(c.goals || []);
-      const index = ordered.findIndex((goal) => goal.id === id);
+    write(() => {
+      const ordered = [...tasks];
+      const index = ordered.findIndex((task) => task.id === id);
       const target = index + direction;
-      if (index < 0 || target < 0 || target >= ordered.length) return c;
+      if (index < 0 || target < 0 || target >= ordered.length) return ordered;
       const [moved] = ordered.splice(index, 1);
       ordered.splice(target, 0, moved);
-      const withOrder = ordered.map((goal, i) => ({ ...goal, order: i }));
-      return { ...c, goals: withOrder };
+      return reorderTasks(ordered);
     });
   };
+
+  const remove = (task) => {
+    write((list) => list.filter((item) => item.id !== task.id));
+    toast.info('Task deleted.', { action: { label: 'Undo', onClick: () => write((list) => [...list, task]) } });
+  };
+
+  const current = editing ? tasks.find((task) => task.id === editing) : null;
 
   return (
     <div className="manager">
       <div className="manager-head">
         <div>
           <h3 className="editor-subtitle">Someday</h3>
-          <p className="muted tiny">{stats.done} of {stats.total} filed · {stats.percent}% of the list</p>
+          <p className="muted tiny">{stats.done} of {stats.total} done · {stats.percent}% complete</p>
         </div>
-        <Button size="sm" variant="primary" onClick={add}>+ New note</Button>
+        <Button size="sm" variant="primary" onClick={add}>+ New task</Button>
       </div>
 
-      {goals.length === 0 ? (
+      {tasks.length === 0 ? (
         <EmptyState
           title="Nothing on the list yet"
-          message="Write down the things you still intend to do. Tick them on the page and they file themselves under done."
-          action={<Button variant="outline" onClick={add}>Write the first note</Button>}
+          message="Write down the things you still intend to do. Tick them on the page — the progress bar follows."
+          action={<Button variant="outline" onClick={add}>Write the first task</Button>}
         />
       ) : (
         <ul className="manager-list">
-          {goals.map((goal) => (
-            <li key={goal.id} className={`manager-row ${goal.completed ? 'is-done' : ''}`}>
-              <span className="manager-info">
-                <span className="manager-title" style={{ textDecoration: goal.completed ? 'line-through' : 'none' }}>{goal.title}</span>
-                <span className="muted tiny">
-                  {goal.category ? `${goal.category} · ` : ''}
-                  {goal.priority !== 'normal' ? `${goal.priority} priority · ` : ''}
-                  {goal.targetDate ? formatDate(goal.targetDate) : 'No target date'} · {goal.completed ? 'filed' : `${goal.progress || 0}%`}
+          {tasks.map((task) => {
+            const due = taskDueState(task);
+            return (
+              <li key={task.id} className={`manager-row ${task.completed ? 'is-done' : ''}`}>
+                <button
+                  type="button"
+                  className={`manager-check ${task.completed ? 'is-checked' : ''}`}
+                  role="checkbox"
+                  aria-checked={Boolean(task.completed)}
+                  aria-label={task.completed ? `Mark “${task.title}” as not done` : `Mark “${task.title}” as done`}
+                  onClick={() => toggle(task)}
+                >
+                  {task.completed ? '✓' : ''}
+                </button>
+                <span className="manager-info">
+                  <span className="manager-title" style={{ textDecoration: task.completed ? 'line-through' : 'none' }}>
+                    {task.title || 'Untitled task'}
+                  </span>
+                  <span className="muted tiny">
+                    {task.targetDate ? `${due === 'overdue' ? 'Overdue · ' : 'Due '}${formatDate(task.targetDate)}` : 'No deadline'}
+                    {task.description ? ` · ${task.description.slice(0, 60)}` : ''}
+                  </span>
                 </span>
-              </span>
-              <span className="manager-actions">
-                <IconButton label="Move up" onClick={() => move(goal.id, -1)}>↑</IconButton>
-                <IconButton label="Move down" onClick={() => move(goal.id, 1)}>↓</IconButton>
-                <Button size="sm" variant="ghost" onClick={() => setEditing(goal.id)}>Edit</Button>
-                <IconButton label={goal.completed ? 'Move back onto the list' : 'File under done'} onClick={() => toggle(goal)}>
-                  {goal.completed ? '↺' : '✓'}
-                </IconButton>
-              </span>
-            </li>
-          ))}
+                <span className="manager-actions">
+                  <IconButton label="Move up" onClick={() => move(task.id, -1)}>↑</IconButton>
+                  <IconButton label="Move down" onClick={() => move(task.id, 1)}>↓</IconButton>
+                  <Button size="sm" variant="ghost" onClick={() => setEditing(task.id)}>Edit</Button>
+                  <IconButton label={`Delete “${task.title}”`} onClick={() => remove(task)}>×</IconButton>
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
 
-      {editing ? <GoalEditorModal goalId={editing} onClose={() => setEditing(null)} /> : null}
+      {current ? (
+        <TaskEditorModal
+          task={current}
+          onPatch={(changes) => write((list) => list.map((item) => (item.id === current.id ? { ...item, ...changes, updatedAt: new Date().toISOString() } : item)))}
+          onDelete={() => remove(current)}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </div>
   );
 }

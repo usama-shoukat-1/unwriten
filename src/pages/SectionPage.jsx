@@ -5,19 +5,24 @@ import { PageHeader } from '../components/navigation/PageHeader.jsx';
 import { SectionRenderer } from '../components/sections/SectionRenderer.jsx';
 import { NotFoundPage } from './NotFoundPage.jsx';
 import { formatCount } from '../lib/format.js';
-import { goalStats } from '../model/selectors.js';
+import { goalStats, galleryPhotos, albumPhotoCount } from '../model/selectors.js';
 
 function metaFor(section, content) {
   switch (section.type) {
     case 'gallery':
       return (
         <>
-          <span>{formatCount(content.albums.length, 'album')}</span>
-          <span>{formatCount(content.albums.reduce((sum, album) => sum + album.photos.length, 0), 'photograph')}</span>
+          <span>{formatCount(galleryPhotos(content).length, 'photograph')}</span>
+          <span>no albums</span>
         </>
       );
     case 'memories':
-      return <span>{formatCount(content.memories.length, 'memory')}</span>;
+      return (
+        <>
+          <span>{formatCount((content.albums || []).length, 'album')}</span>
+          <span>{formatCount((content.albums || []).reduce((sum, album) => sum + albumPhotoCount(album), 0), 'photograph')}</span>
+        </>
+      );
     case 'thoughts':
       return <span>{formatCount(content.thoughts.length, 'entry')}</span>;
     case 'journey':
@@ -26,8 +31,8 @@ function metaFor(section, content) {
       const stats = goalStats(content.goals);
       return (
         <>
-          <span>{formatCount(stats.total, 'note')}</span>
-          <span>{stats.done ? `${stats.done} filed` : 'none filed'}</span>
+          <span>{formatCount(stats.total, 'task')}</span>
+          <span>{stats.done} of {stats.total} done · {stats.percent}%</span>
         </>
       );
     }

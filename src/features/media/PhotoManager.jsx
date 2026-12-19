@@ -26,14 +26,22 @@ export function PhotoManager({ photos = [], onChange, coverPhotoId, onCoverChang
   const appendFiles = (fileList) => {
     upload(fileList).then(({ records }) => {
       if (!records?.length) return;
-      onChange([...photos, ...records.map((record) => createPhoto({ mediaId: record.id }))]);
+      onChange([
+        ...photos,
+        ...records.map((record) =>
+          createPhoto({ mediaId: record.id, width: record.width || null, height: record.height || null, alt: record.name ? String(record.name).replace(/\.[^.]+$/, '') : '' }),
+        ),
+      ]);
     });
   };
 
   const addFromLibrary = async () => {
     const picked = await pickMedia({ multiple: true, title: 'Add photographs' });
     if (!picked?.length) return;
-    onChange([...photos, ...picked.map((item) => createPhoto({ mediaId: item.id }))]);
+    onChange([
+      ...photos,
+      ...picked.map((item) => createPhoto({ mediaId: item.id, width: item.width || null, height: item.height || null })),
+    ]);
   };
 
   const patchPhoto = (id, patch) => onChange(photos.map((photo) => (photo.id === id ? { ...photo, ...patch } : photo)));

@@ -12,7 +12,7 @@
  *    "Recovered photographs" album).
  *  - A raw snapshot of everything found is written to localStorage first.
  */
-import { createMemory, createThought, createGoal, createAlbum, createPhoto, normalizeContent } from '../model/schema.js';
+import { createAlbum, createThought, createGoal, createPhoto, normalizeContent } from '../model/schema.js';
 import { listDatabases, readForeignDatabase } from './db.js';
 import { idbGet, STORES } from './db.js';
 import { uid } from '../lib/id.js';
@@ -170,7 +170,9 @@ export function mapLegacyData(raw) {
     return createPhoto({ mediaId: media, caption });
   };
 
-  const memories = [];
+  // Old "moments" are albums now: the Memories collection. Their ids are kept
+  // (namespaced) so chapters and backups that reference them still resolve.
+  const migratedAlbums = [];
   for (const entry of moments) {
     const title = str(pick(entry, ['title', 'name', 'caption', 'heading'])) || 'Untitled moment';
     const date = str(pick(entry, ['date', 'when', 'day', 'createdAt', 'created_at', 'timestamp']));
@@ -180,14 +182,15 @@ export function mapLegacyData(raw) {
     const tags = asArray(pick(entry, ['tags', 'labels'])).map(str).filter(Boolean);
     const refs = pickArray(entry, ['photos', 'photoIds', 'images', 'imageIds', 'media', 'mediaIds', 'photo', 'photoId', 'image', 'cover']);
     const photos = resolveRefs(refs).map((media) => toPhoto(media)).filter(Boolean);
-    memories.push(
-      createMemory({
+    migratedAlbums.push(
+      createAlbum({
         id: `lg_${entry.id || uid('me')}`,
         title,
         date: date.slice(0, 10) || '',
         location,
         description,
-        category,
+        excerpt: '',
+        categories: category ? [category] : [],
         tags,
         photos,
         coverPhotoId: photos[0]?.id || null,
@@ -257,8 +260,7 @@ export function mapLegacyData(raw) {
   }
 
   const content = normalizeContent({
-    albums,
-    memories,
+    albums: [...albums, ...migratedAlbums],
     thoughts: newThoughts,
     goals: newGoals,
   });
@@ -271,13 +273,12 @@ export function mapLegacyData(raw) {
     content,
     mediaFiles: bucket,
     report: {
-      moments: memories.length,
-      memories: memories.length,
+      moments: migratedAlbums.length,
       thoughts: newThoughts.length,
       goals: newGoals.length,
       photos: bucket.length,
       media: bucket.length,
-      albums: albums.length,
+      albums: content.albums.length,
       notes,
     },
   };

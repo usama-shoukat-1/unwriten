@@ -102,7 +102,7 @@ export async function interpretBackup(json) {
       mediaFiles,
       report: {
         albums: content.albums.length,
-        memories: content.memories.length,
+        photos: (content.gallery?.photos || []).length,
         thoughts: content.thoughts.length,
         goals: content.goals.length,
         media: mediaFiles.length,
@@ -136,7 +136,7 @@ export async function interpretBackup(json) {
 
 const summarise = (content) => ({
   albums: content.albums.length,
-  memories: content.memories.length,
+  photos: (content.gallery?.photos || []).length,
   thoughts: content.thoughts.length,
   goals: content.goals.length,
 });
@@ -184,8 +184,11 @@ export function mergeContent(current, incoming, { replace = false } = {}) {
   };
   return normalizeContent({
     ...current,
+    gallery: {
+      ...(current.gallery || {}),
+      photos: mergeList(current.gallery?.photos, incoming.gallery?.photos),
+    },
     albums: mergeList(current.albums, incoming.albums),
-    memories: mergeList(current.memories, incoming.memories),
     thoughts: mergeList(current.thoughts, incoming.thoughts),
     goals: mergeList(current.goals, incoming.goals),
     chapters: mergeList(current.chapters, incoming.chapters),

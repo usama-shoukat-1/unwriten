@@ -24,7 +24,7 @@ export function DataPanel() {
 
   useEffect(() => {
     adapter.mediaStats?.().then(setStats).catch(() => {});
-  }, [adapter, draft.albums.length, draft.memories.length]);
+  }, [adapter, draft.albums.length, (draft.gallery?.photos || []).length, draft.thoughts.length, draft.goals.length]);
 
   const hasSample = hasSampleContent(draft);
 
@@ -54,10 +54,10 @@ export function DataPanel() {
         <h3 className="panel-title">Content</h3>
         <div className="manager-launch">
           {[
-            { kind: 'albums', label: 'Albums & photographs', meta: formatCount(draft.albums.length, 'album') },
-            { kind: 'memories', label: 'Memories', meta: formatCount(draft.memories.length, 'memory', 'memories') },
+            { kind: 'gallery', label: 'Gallery photographs', meta: formatCount((draft.gallery?.photos || []).length, 'photograph') },
+            { kind: 'albums', label: 'Memories albums', meta: formatCount(draft.albums.length, 'album') },
             { kind: 'thoughts', label: 'Thoughts', meta: formatCount(draft.thoughts.length, 'entry', 'entries') },
-            { kind: 'goals', label: 'Someday notes', meta: formatCount(draft.goals.length, 'note') },
+            { kind: 'goals', label: 'Someday tasks', meta: formatCount(draft.goals.length, 'task') },
             { kind: 'chapters', label: 'Journey chapters', meta: formatCount(draft.chapters.length, 'chapter') },
           ].map((item) => (
             <button key={item.kind} type="button" className="manager-launch-row" onClick={() => setManager(item.kind)}>

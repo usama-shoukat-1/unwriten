@@ -4,13 +4,25 @@ import { normalizeStoryBlock, STORY_LAYOUTS } from './story.js';
 /**
  * THE UNWRITTEN content model.
  *
- * One JSON document holds the whole site: design tokens, page/section list,
- * and every collection (albums, memories, thoughts, goals, journey chapters).
- * Photographs are never embedded here — they live in the media store
- * (IndexedDB locally, Supabase Storage in cloud mode) and are referenced by
+ * One JSON document holds the whole site. The collections have one meaning each
+ * and never overlap:
+ *
+ *   gallery.photos  every photograph on its own — the photography collection
+ *   albums          the owner's albums: photographs + writing (Memories)
+ *   thoughts        long-form writing
+ *   goals           Someday tasks, with their own completion state
+ *   chapters        Journey timeline chapters
+ *
+ * Photographs are never embedded — they live in the media store (files in
+ * public/images/ locally, Supabase Storage in cloud mode) and are referenced by
  * `mediaId`, which keeps the document small and fast to save.
+ *
+ * Revision 4 folded the old gallery `albums` and the old `memories` into one
+ * album collection (`albums`), and moved every photograph into the flat gallery.
+ * `normalizeContent` performs that move for any document saved before it, so
+ * nothing the owner wrote or photographed is lost.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export const FONTS = [
   { id: 'playfair', label: 'Playfair Display', display: '"Playfair Display", Georgia, serif', body: '"DM Sans", system-ui, sans-serif' },
@@ -50,8 +62,8 @@ export const THEME_PRESETS = [
 
 export const SECTION_TYPES = {
   hero: { label: 'Hero', hint: 'Large opening statement with photography', singleton: true },
-  gallery: { label: 'Gallery', hint: 'Album-based photo collections' },
-  memories: { label: 'Memories', hint: 'Stories with many photographs' },
+  gallery: { label: 'Gallery', hint: 'Every photograph, one collection' },
+  memories: { label: 'Memories', hint: 'Your albums, with photographs and writing' },
   thoughts: { label: 'Thoughts', hint: 'Editorial writing archive' },
   journey: { label: 'Journey', hint: 'Interactive timeline' },
   someday: { label: 'Someday', hint: 'Goals and future plans' },
@@ -139,47 +151,46 @@ export function createPhoto(overrides = {}) {
     location: '',
     alt: '',
     url: null,
+    // Intrinsic size, when known. The gallery uses it to reserve space in the
+    // masonry without cropping anything; photographs always keep their ratio.
+    width: null,
+    height: null,
     ...overrides,
   };
 }
 
+/** The flat photography collection. Order is the owner's order. */
+export function createGallery(overrides = {}) {
+  return { photos: [], ...overrides };
+}
+
+/**
+ * An album (Memories). It owns its photographs and its writing: a cover, any
+ * number of photographs with captions, a date, an optional place, the story
+ * written between the photographs, and a few facts for the card.
+ */
 export function createAlbum(overrides = {}) {
   return {
     id: uid('al'),
     title: 'Untitled album',
     subtitle: '',
     description: '',
-    coverPhotoId: null,
-    photos: [],
-    categories: [],
-    tags: [],
-    visible: true,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    ...overrides,
-  };
-}
-
-export function createMemory(overrides = {}) {
-  return {
-    id: uid('me'),
-    title: 'Untitled memory',
+    excerpt: '',
     date: new Date().toISOString().slice(0, 10),
     dateLabel: '',
     location: '',
-    excerpt: '',
-    description: '',
-    // Composition of the memory page: 'editorial' | 'immersive' | 'diary'.
-    storyLayout: 'editorial',
-    // Ordered page blocks: photographs and paragraphs between them.
-    story: [],
-    category: '',
-    tags: [],
     coverPhotoId: null,
     photos: [],
+    // Composition of the album page: 'editorial' | 'immersive' | 'diary'.
+    storyLayout: 'editorial',
+    story: [],
+    categories: [],
+    tags: [],
     videos: [],
+    layout: null,
     visible: true,
     featured: false,
+    order: Date.now(),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     ...overrides,
@@ -229,7 +240,7 @@ export function createChapter(overrides = {}) {
     description: '',
     status: 'past',
     photoIds: [],
-    memoryIds: [],
+    albumIds: [],
     order: Date.now(),
     ...overrides,
   };
@@ -339,15 +350,16 @@ export function defaultSectionContent(type) {
         layout: 'split',
       };
     case 'gallery':
-      return { variant: 'editorial', albumIds: [], showFilters: true, showAlbumMeta: true };
+      // A flat photography collection: no album filtering by design.
+      return { columns: 3, showCaptions: true, gap: 18 };
     case 'memories':
-      return { variant: 'editorial', limit: 0, showFeatured: true };
+      return { variant: 'cards', limit: 0, showFilters: true, showAlbumMeta: true };
     case 'thoughts':
       return { variant: 'editorial', limit: 0 };
     case 'journey':
       return { orientation: 'vertical', source: 'both' };
     case 'someday':
-      return { variant: 'list', showProgress: true, showCompleted: true };
+      return { showProgress: true, showNotes: true, showDeadlines: true };
     case 'quote':
       return { text: 'We are all writing something we will never finish.', attribution: '' };
     case 'blocks':
@@ -391,8 +403,8 @@ export function defaultContent() {
       },
     },
     sections: defaultSections(),
+    gallery: createGallery(),
     albums: [],
-    memories: [],
     thoughts: [],
     goals: [],
     chapters: [],
@@ -449,9 +461,13 @@ export function normalizeSection(raw = {}) {
   section.background = deepMerge(createSection(type).background, raw.background || {});
   section.content = deepMerge(defaultSectionContent(type), raw.content || {});
   if (type === 'blocks' && !Array.isArray(section.content.blocks)) section.content.blocks = [];
-  if (type === 'gallery' && !Array.isArray(section.content.albumIds)) section.content.albumIds = [];
   return section;
 }
+
+const positiveInt = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? Math.round(number) : null;
+};
 
 export function normalizePhoto(raw = {}) {
   if (typeof raw === 'string') return createPhoto({ mediaId: raw });
@@ -463,43 +479,79 @@ export function normalizePhoto(raw = {}) {
     location: ensureString(raw.location ?? raw.place),
     alt: ensureString(raw.alt ?? raw.caption),
     url: raw.url || null,
+    width: positiveInt(raw.width),
+    height: positiveInt(raw.height),
   };
 }
 
+export const photoRatio = (photo) =>
+  photo?.width && photo?.height ? `${photo.width} / ${photo.height}` : null;
+
+/**
+ * An album is both the card and the page: photographs with captions, a date, an
+ * optional place, the prose and the composed flow of photographs and paragraphs.
+ * Old memories map onto exactly the same record (see `albumFromMemory`).
+ */
 export function normalizeAlbum(raw = {}) {
   const album = deepMerge(createAlbum({ id: raw.id }), raw);
+  album.title = ensureString(raw.title, '');
+  album.subtitle = ensureString(raw.subtitle);
+  album.description = ensureString(raw.description ?? (typeof raw.story === 'string' ? raw.story : ''));
+  album.excerpt = ensureString(raw.excerpt);
+  album.date = ensureString(raw.date).slice(0, 10);
+  album.dateLabel = ensureString(raw.dateLabel);
+  album.location = ensureString(raw.location ?? raw.place);
   album.photos = asArray(raw.photos).map(normalizePhoto);
-  if (album.coverPhotoId && !album.photos.some((p) => p.id === album.coverPhotoId)) {
-    album.coverPhotoId = album.photos[0]?.id || null;
-  }
-  album.categories = asArray(raw.categories).map(String);
+  album.categories = asArray(raw.categories).map(String).filter(Boolean);
   album.tags = ensureTags(raw.tags);
-  return album;
-}
-
-export function normalizeMemory(raw = {}) {
-  const memory = deepMerge(createMemory({ id: raw.id }), raw);
-  memory.photos = asArray(raw.photos).map(normalizePhoto);
-  memory.videos = asArray(raw.videos).map((v) => ({
-    id: v.id || uid('vi'),
-    mediaId: v.mediaId || null,
-    caption: ensureString(v.caption),
-  }));
-  memory.tags = ensureTags(raw.tags);
-  // Older documents stored the story in `story` as text; `description` is the
-  // canonical prose field now, so only fall back when it is missing.
-  memory.description = ensureString(raw.description ?? (typeof raw.story === 'string' ? raw.story : ''));
-  memory.excerpt = ensureString(raw.excerpt);
-  memory.storyLayout = STORY_LAYOUTS.includes(raw.storyLayout) ? raw.storyLayout : 'editorial';
-  const photoIds = new Set(memory.photos.map((photo) => photo.id));
-  memory.story = asArray(raw.story)
+  album.storyLayout = STORY_LAYOUTS.includes(raw.storyLayout) ? raw.storyLayout : 'editorial';
+  const photoIds = new Set(album.photos.map((photo) => photo.id));
+  album.story = asArray(raw.story)
     .map(normalizeStoryBlock)
     .filter(Boolean)
     .filter((block) => block.type !== 'photo' || photoIds.has(block.photoId));
-  if (memory.coverPhotoId && !memory.photos.some((p) => p.id === memory.coverPhotoId)) {
-    memory.coverPhotoId = memory.photos[0]?.id || null;
+  if (album.coverPhotoId && !photoIds.has(album.coverPhotoId)) album.coverPhotoId = null;
+  if (!album.coverPhotoId) album.coverPhotoId = album.photos[0]?.id || null;
+  album.order = Number(raw.order) || album.order;
+  album.visible = raw.visible !== false;
+  album.featured = Boolean(raw.featured);
+  return album;
+}
+
+/**
+ * A memory from revision 3, moved into the album collection. Ids are kept so
+ * links, chapters and backups that point at a memory still resolve.
+ */
+export function albumFromMemory(raw = {}) {
+  const album = normalizeAlbum({
+    ...raw,
+    id: raw.id || uid('al'),
+    excerpt: raw.excerpt,
+    order: raw.order ?? raw.createdAt,
+  });
+  if (!album.title) album.title = 'Untitled album';
+  if (raw.videos?.length) album.videos = asArray(raw.videos).map((video) => ({
+    id: video.id || uid('vi'),
+    mediaId: video.mediaId || null,
+    caption: ensureString(video.caption),
+  }));
+  album.migratedFrom = 'memory';
+  return album;
+}
+
+/** The flat collection. Photographs are deduplicated by media id. */
+export function normalizeGallery(raw = {}) {
+  const source = Array.isArray(raw) ? raw : asArray(raw?.photos);
+  const seen = new Set();
+  const photos = [];
+  for (const item of source) {
+    const photo = normalizePhoto(item);
+    const key = photo.mediaId || photo.url || photo.id;
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    photos.push(photo);
   }
-  return memory;
+  return createGallery({ photos });
 }
 
 export function normalizeThought(raw = {}) {
@@ -521,7 +573,9 @@ export function normalizeGoal(raw = {}) {
 export function normalizeChapter(raw = {}) {
   const chapter = deepMerge(createChapter({ id: raw.id }), raw);
   chapter.photoIds = asArray(raw.photoIds);
-  chapter.memoryIds = asArray(raw.memoryIds);
+  // Revision 3 linked chapters to memories; those records are albums now.
+  chapter.albumIds = asArray(raw.albumIds ?? raw.memoryIds);
+  delete chapter.memoryIds;
   if (!['past', 'present', 'future'].includes(chapter.status)) chapter.status = 'past';
   return chapter;
 }
@@ -540,8 +594,8 @@ export function normalizeContent(raw) {
       footer: { ...base.site.footer, ...(raw.site?.footer || {}) },
     },
     sections: [],
-    albums: asArray(raw.albums).map(normalizeAlbum),
-    memories: asArray(raw.memories).map(normalizeMemory),
+    gallery: normalizeGallery(raw.gallery),
+    albums: [],
     thoughts: asArray(raw.thoughts).map(normalizeThought),
     goals: asArray(raw.goals).map(normalizeGoal),
     chapters: asArray(raw.chapters).map(normalizeChapter),
@@ -562,6 +616,45 @@ export function normalizeContent(raw) {
     if (Number(layout.sectionSpace) >= 100) layout.sectionSpace = Math.round(Number(layout.sectionSpace) * 0.625);
     content.meta.designRevision = 2;
   }
+  /* ----------------------------------------------------------------
+   * Revision 4: one album collection, one flat photography collection.
+   *
+   * - Old gallery albums and old memories both become albums, keeping their
+   *   ids, photographs, captions, dates, places and writing.
+   * - Every photograph that lived inside an old album or memory is copied
+   *   into the flat gallery (deduplicated by media id), so the photography
+   *   collection is complete from the first load.
+   * - Chapters that pointed at memories now point at the same ids as albums.
+   * ---------------------------------------------------------------- */
+  const collection = new Map();
+  for (const item of asArray(raw.albums)) {
+    const album = normalizeAlbum(item);
+    collection.set(album.id, album);
+  }
+  for (const item of asArray(raw.memories)) {
+    const album = albumFromMemory(item);
+    if (!collection.has(album.id)) collection.set(album.id, album);
+  }
+  content.albums = [...collection.values()];
+  if (!content.albums.length && !content.gallery.photos.length) {
+    // Nothing to migrate: keep both collections empty and honest.
+    content.albums = [];
+  }
+  if (!raw.gallery) {
+    const legacyPhotos = [
+      ...asArray(raw.albums).flatMap((album) => asArray(album?.photos)),
+      ...asArray(raw.memories).flatMap((memory) => asArray(memory?.photos)),
+    ];
+    // New records: the gallery owns its photographs, so it must not share ids
+    // with the albums it was backfilled from.
+    if (legacyPhotos.length) {
+      content.gallery = normalizeGallery({ photos: legacyPhotos.map((photo) => ({ ...photo, id: uid('gp') })) });
+    }
+  }
+  if (Number(raw.schema) < SCHEMA_VERSION) {
+    content.meta.migratedFrom = Number(raw.schema) || 0;
+  }
+
   content.sections = asArray(raw.sections).map(normalizeSection);
   if (!content.sections.length) content.sections = defaultSections();
   // keep slugs unique

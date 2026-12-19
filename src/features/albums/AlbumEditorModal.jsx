@@ -8,12 +8,12 @@ import { useConfirm } from '../../components/common/ConfirmProvider.jsx';
 import { useMediaUpload } from '../media/useMediaUpload.js';
 import { useSortable } from '../../lib/hooks.js';
 import { STORY_LAYOUTS, STORY_LAYOUT_LABELS, STORY_SIZES, STORY_SIZE_LABELS } from '../../model/story.js';
-import { memoryStory } from '../../model/selectors.js';
+import { albumStory } from '../../model/selectors.js';
 import { formatCount } from '../../lib/format.js';
 import {
   addMediaRecords,
   addPhotoRecords,
-  duplicateMemory,
+  duplicateAlbum,
   insertStoryText,
   removePhoto,
   removeStoryBlock,
@@ -23,28 +23,28 @@ import {
   setStory,
   setStoryLayout,
   updatePhoto,
-} from './memoryOps.js';
+} from './albumOps.js';
 
 /**
- * THE MEMORY STUDIO
+ * THE ALBUM STUDIO
  *
- * One screen for the whole memory: the page composer on the left (photographs
+ * One screen for the whole album: the page composer on the left (photographs
  * at their chosen weight, paragraphs written between them, drag to reorder), the
  * writing and metadata on the right. Every change lands in the editor draft
  * immediately, so the site's Save button persists it like any other edit.
  *
- * No categories, no templates, no suggested titles — a memory is whatever the
+ * No categories, no templates, no suggested titles — an album is whatever the
  * person writing it says it is.
  */
-export function MemoryEditorModal({ memoryId, onClose }) {
+export function AlbumEditorModal({ albumId, onClose }) {
   const { draft, viewContent } = useEditor();
   const content = draft || viewContent;
-  const memory = (content.memories || []).find((item) => item.id === memoryId);
-  if (!memory) return null;
-  return <MemoryStudio memory={memory} memoryId={memoryId} onClose={onClose} />;
+  const album = (content.albums || []).find((item) => item.id === albumId);
+  if (!album) return null;
+  return <AlbumStudio album={album} albumId={albumId} onClose={onClose} />;
 }
 
-function MemoryStudio({ memory, memoryId, onClose }) {
+function AlbumStudio({ album, albumId, onClose }) {
   const { updateCollection, upsertItem, removeItem, pickMedia } = useEditor();
   const confirm = useConfirm();
   const { items: uploads, busy, upload } = useMediaUpload();
@@ -52,13 +52,13 @@ function MemoryStudio({ memory, memoryId, onClose }) {
   const [expanded, setExpanded] = useState(null);
   const fileRef = useRef(null);
 
-  /** Apply a pure operation to this memory inside the draft. */
+  /** Apply a pure operation to this album inside the draft. */
   const mutate = (operation) =>
-    updateCollection('memories', (list) => list.map((item) => (item.id === memoryId ? operation(item) : item)));
+    updateCollection('albums', (list) => list.map((item) => (item.id === albumId ? operation(item) : item)));
 
-  const photos = memory.photos || [];
-  const story = memoryStory(memory);
-  const cover = photos.find((photo) => photo.id === memory.coverPhotoId) || photos[0] || null;
+  const photos = album.photos || [];
+  const story = albumStory(album);
+  const cover = photos.find((photo) => photo.id === album.coverPhotoId) || photos[0] || null;
   const textBlocks = story.filter((block) => block.type === 'text' && String(block.text).trim());
   const photoById = new Map(photos.map((photo) => [photo.id, photo]));
 
@@ -87,23 +87,23 @@ function MemoryStudio({ memory, memoryId, onClose }) {
       window.setTimeout(() => {
         document.getElementById(`studio-note-${result.blockId}`)?.focus();
       }, 60);
-      return result.memory;
+      return result.album;
     });
   };
 
   const remove = async () => {
     const ok = await confirm({
-      title: `Delete “${memory.title || 'this memory'}”?`,
-      message: 'The memory, its page and its photographs are removed from the archive. The original files stay in the media library.',
-      confirmLabel: 'Delete memory',
+      title: `Delete “${album.title || 'this album'}”?`,
+      message: 'The album, its page and its photographs are removed from the archive. The original files stay in the media library.',
+      confirmLabel: 'Delete album',
     });
     if (!ok) return;
-    removeItem('memories', memoryId);
+    removeItem('albums', albumId);
     onClose?.();
   };
 
   const duplicate = () => {
-    upsertItem('memories', duplicateMemory(memory));
+    upsertItem('albums', duplicateAlbum(album));
     onClose?.();
   };
 
@@ -114,14 +114,14 @@ function MemoryStudio({ memory, memoryId, onClose }) {
       open
       onClose={onClose}
       size="full"
-      className="memory-studio-modal"
-      eyebrow="Memory"
-      title={memory.title || 'Untitled memory'}
-      description="Compose the page — photographs, the writing between them, and where the memory sits in your archive."
+      className="album-studio-modal"
+      eyebrow="Album"
+      title={album.title || 'Untitled album'}
+      description="Compose the page — photographs, the writing between them, and where the album sits in your archive."
       footer={
         <div className="studio-foot">
           <Button variant="danger" size="sm" onClick={remove}>
-            Delete memory
+            Delete album
           </Button>
           <div className="studio-foot-right">
             <span className="studio-foot-hint">Changes are in the draft — press Save on the editor bar to keep them.</span>
@@ -337,7 +337,7 @@ function MemoryStudio({ memory, memoryId, onClose }) {
                           +¶
                         </IconButton>
                         <IconButton
-                          label="Remove from this memory"
+                          label="Remove from this album"
                           onClick={() => {
                             mutate((item) => removePhoto(item, photo.id));
                             setExpanded(null);
@@ -364,7 +364,7 @@ function MemoryStudio({ memory, memoryId, onClose }) {
           <section className="studio-panel">
             <StudioHead
               title="The cover"
-              hint="The photograph that opens the page and represents the memory in the archive."
+              hint="The photograph that opens the page and represents the album in the archive."
             />
             {photos.length === 0 ? (
               <p className="muted small">Add a photograph above and it becomes the cover.</p>
@@ -395,7 +395,7 @@ function MemoryStudio({ memory, memoryId, onClose }) {
             <div className="form-grid">
               <TextInput
                 label="Title"
-                value={memory.title}
+                value={album.title}
                 onChange={(title) => mutate((item) => ({ ...item, title }))}
                 placeholder="Give the day a name"
                 autoFocus
@@ -404,29 +404,29 @@ function MemoryStudio({ memory, memoryId, onClose }) {
                 <TextInput
                   label="Date"
                   type="date"
-                  value={(memory.date || '').slice(0, 10)}
+                  value={(album.date || '').slice(0, 10)}
                   onChange={(date) => mutate((item) => ({ ...item, date }))}
                 />
                 <TextInput
                   label="Or a date in words"
-                  value={memory.dateLabel || ''}
+                  value={album.dateLabel || ''}
                   onChange={(dateLabel) => mutate((item) => ({ ...item, dateLabel }))}
                   placeholder="Summer 2019"
                 />
               </div>
               <TextInput
                 label="Place"
-                value={memory.location || ''}
+                value={album.location || ''}
                 onChange={(location) => mutate((item) => ({ ...item, location }))}
                 placeholder="City, country"
               />
               <TextArea
                 label="Card description"
-                hint="One or two lines for the memories page. Leave empty to use the opening of the story."
+                hint="One or two lines for the albums page. Leave empty to use the opening of the story."
                 rows={3}
-                value={memory.excerpt || ''}
+                value={album.excerpt || ''}
                 onChange={(excerpt) => mutate((item) => ({ ...item, excerpt }))}
-                placeholder="The line that makes someone open this memory."
+                placeholder="The line that makes someone open this album."
               />
             </div>
           </section>
@@ -435,7 +435,7 @@ function MemoryStudio({ memory, memoryId, onClose }) {
             <StudioHead title="The story" hint="The part you would tell out loud." />
             <RichTextEditor
               label="Story"
-              value={memory.description}
+              value={album.description}
               onChange={(description) => mutate((item) => ({ ...item, description }))}
               minHeight={260}
               placeholder="It started the way these things usually start…"
@@ -443,26 +443,26 @@ function MemoryStudio({ memory, memoryId, onClose }) {
           </section>
 
           <section className="studio-panel">
-            <StudioHead title="Presentation" hint="How the page breathes, and where the memory appears." />
+            <StudioHead title="Presentation" hint="How the page breathes, and where the album appears." />
             <div className="form-grid">
               <Segmented
                 label="Page rhythm"
-                value={memory.storyLayout || 'editorial'}
+                value={album.storyLayout || 'editorial'}
                 onChange={(storyLayout) => mutate((item) => setStoryLayout(item, storyLayout))}
                 options={STORY_LAYOUTS.map((value) => ({ value, label: STORY_LAYOUT_LABELS[value].split(' — ')[0] }))}
               />
               <Toggle
-                label="Show this memory"
-                hint="Hidden memories stay in the archive but leave the site."
-                checked={memory.visible !== false}
+                label="Show this album"
+                hint="Hidden albums stay in the archive but leave the site."
+                checked={album.visible !== false}
                 onChange={(visible) => mutate((item) => ({ ...item, visible }))}
               />
               <Toggle
-                label="Feature on the memories page"
-                checked={Boolean(memory.featured)}
+                label="Feature on the albums page"
+                checked={Boolean(album.featured)}
                 onChange={(featured) => mutate((item) => ({ ...item, featured }))}
               />
-              <TagInput label="Tags" tags={memory.tags || []} onChange={(tags) => mutate((item) => ({ ...item, tags }))} />
+              <TagInput label="Tags" tags={album.tags || []} onChange={(tags) => mutate((item) => ({ ...item, tags }))} />
             </div>
           </section>
 
@@ -483,7 +483,7 @@ function MemoryStudio({ memory, memoryId, onClose }) {
               >
                 + Attach video
               </Button>
-              {(memory.videos || []).map((video) => (
+              {(album.videos || []).map((video) => (
                 <div key={video.id} className="studio-video-row">
                   <input
                     className="input"
@@ -524,4 +524,4 @@ function StudioHead({ title, hint, meta }) {
   );
 }
 
-export default MemoryEditorModal;
+export default AlbumEditorModal;

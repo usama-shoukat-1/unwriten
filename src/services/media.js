@@ -295,12 +295,8 @@ export async function collectOrphans(content) {
     add(album.coverPhotoId ? album.photos.find((p) => p.id === album.coverPhotoId)?.mediaId : null);
     album.photos.forEach((p) => add(p.mediaId));
   }
-  for (const memory of content.memories || []) {
-    add(memory.photos.find((p) => p.id === memory.coverPhotoId)?.mediaId);
-    add(memory.coverMediaId);
-    memory.photos.forEach((p) => add(p.mediaId));
-    (memory.videos || []).forEach((v) => add(v.mediaId));
-  }
+  for (const album of content.albums || []) (album.videos || []).forEach((video) => add(video.mediaId));
+  for (const photo of content.gallery?.photos || []) add(photo.mediaId);
   for (const thought of content.thoughts || []) (thought.photoIds || []).forEach(add);
   for (const section of content.sections || []) {
     add(section.background?.imageId);

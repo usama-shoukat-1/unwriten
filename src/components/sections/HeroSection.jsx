@@ -54,8 +54,8 @@ export function HeroSection({ section, content }) {
   );
 
   const countFor = (type) => {
-    if (type === 'gallery') return content.albums.length;
-    if (type === 'memories') return content.memories.length;
+    if (type === 'gallery') return (content.gallery?.photos || []).length;
+    if (type === 'memories') return (content.albums || []).length;
     if (type === 'thoughts') return content.thoughts.length;
     if (type === 'journey') return content.chapters.length;
     if (type === 'someday') return content.goals.length;
@@ -84,9 +84,9 @@ export function HeroSection({ section, content }) {
 
   const meta = (
     <div className="hero-meta">
-      <span>{content.albums.length} albums</span>
-      <span>{content.memories.length} memories</span>
-      <span>{content.thoughts.length} thoughts</span>
+      <span>{(content.gallery?.photos || []).length} photographs</span>
+      <span>{(content.albums || []).length} albums</span>
+      <span>{(content.thoughts || []).length} thoughts</span>
       {editing ? <span className="muted">(live counts)</span> : null}
     </div>
   );

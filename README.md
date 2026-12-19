@@ -95,7 +95,7 @@ Press **Edit** (bottom-left, or in the header) to enter Edit Mode. The site stay
 - **Canvas** — click any heading, subtitle or paragraph and type. Hover a section for its toolbar: edit, move, duplicate, hide, delete. Drag ⠿ to reorder sections.
 - **Design tab** — site name and subtitle, theme presets, colours, typography (fonts, sizes, scale, line height, letter spacing, alignment, weights), content width, section spacing, radius, borders, shadows, grain, vignette, hover behaviour, animation controls. Changes appear immediately.
 - **Sections tab** — reorder, rename, hide, duplicate or delete sections; edit each page's address (slug) and navigation label.
-- **Archive tab** — albums and photographs, memories, writing, Someday notes, journey chapters, backup tools, unused-file cleanup, sample content.
+- **Archive tab** — gallery photographs, Memories albums, writing, Someday tasks, journey chapters, backup tools, unused-file cleanup, sample content.
 - **Footer tab** — footer headline, note, copyright and extra links.
 - **Section settings** (right panel) — heading and description, type-specific options, container width, columns, gap, image aspect, background colour or image, visibility, and (for custom sections) the block editor.
 - **Preview** — hides every editing control and shows exactly what visitors see. Press `Esc` to return.
@@ -109,23 +109,21 @@ Nothing in the editor is decorative: every control writes to the content documen
 
 ## What you can build
 
-**Gallery** — as many albums as you like. Each album has a title, subtitle, description, cover, categories, tags and its own layout (editorial grid, masonry, classic grid, asymmetric collage, full-width). Photographs support captions, dates, locations, alt text, replacement, reordering, bulk selection and deletion. Drag files straight onto the upload area; multiple selection is supported. Fullscreen viewer has keyboard navigation, thumbnails, slideshow and swipe. Large albums render progressively (60 photographs at a time) with lazy-loaded thumbnails.
+**Gallery — one flat collection of photographs.** Every photograph you upload appears directly on the wall: no albums, no categories, no shortcuts. A responsive masonry layout gives each photograph the height its own proportions ask for — portrait, landscape, square and everything between, never cropped to a template. Any number of photographs is fine. In Edit Mode each one can be captioned, dated, placed, re-described for screen readers, replaced, removed (with undo) and dragged into a new order. The fullscreen viewer has keyboard navigation, thumbnails, slideshow and swipe; large collections load their thumbnails progressively.
 
-**Memories — a personal visual diary.** A memory is a page, not an album. Each one has a cover photograph, its own title, date (and/or a date written in words), place, a short line for the archive and a full story. Between the photographs you can write paragraphs, and every photograph is given its own weight on the page: **Full** (edge to edge), **Wide**, **Half** (two side by side), **Third** (three in a row) or **Portrait** (narrow, set to one side, alternating left and right). Photographs carry their own caption, date and place, which are printed under them as plates. Drag the handle to reorder anything; the page is saved exactly as composed. Each memory ends with earlier/later navigation, so the archive reads like a diary.
+**Memories — the album system.** An album is yours to name and compose. Each one has a title, a description, a cover photograph, its own date and an optional place, as many photographs as it deserves (each with its own caption, date and place) and writing set between them. Photographs are given a weight on the page — **Full** (edge to edge), **Wide**, **Half** (two side by side), **Third** (three in a row) or **Portrait** (narrow, alternating left and right) — and anything can be dragged into a new order. Albums appear as editorial cards on the Memories page and open onto a page of their own, with earlier/later navigation.
 
-The archive itself is an editorial mosaic: every memory takes a different width, crop and vertical offset, with its number, date, title, one paragraph and its facts — deliberately not a grid of equal tiles. A memory with no arrangement written for it still gets a designed rhythm from its photographs, so older memories open as properly composed pages.
+The **shortcuts above the albums are generated from the albums themselves**: create an album and its shortcut appears, rename it and the shortcut renames, delete it and the shortcut goes. `All` shows every album. There is no second, hardcoded list of categories — the cards and the shortcuts read one set of records.
 
-The **Memory Studio** (Memories → New memory / Edit) is one screen: the page composer on the left (multi-file upload or photographs from the library, cover selection, caption and alt text per photograph, paragraph blocks between photographs, per-photograph size, drag-and-drop order) and the writing on the right (title, date, place, card line, rich-text story, page rhythm, visibility, featured flag, tags). Duplicate and delete live here and in the archive list. Nothing is templated: no categories, no preset titles, no fixed number of entries.
+The **Album Studio** (Memories → New album / Edit) is one screen: the page composer on the left (multi-file upload or photographs from the library, cover selection, caption and alt text per photograph, paragraph blocks between photographs, per-photograph size, drag-and-drop order) and the writing on the right (title, date, place, card line, rich-text story, page rhythm, visibility, featured flag, tags). Duplicate and delete live here and in the archive list. Nothing is templated: no categories, no preset titles, no fixed number of photographs.
 
 **Thoughts** — long-form writing with a real (small) rich-text toolbar, subtitle, date, category, tags, attached photographs and an editorial reading layout with previous/next navigation. Search and tag filters.
 
-**The Journey** — timeline chapters written by hand: title, subtitle, date, date label, location, description, past/present/future status, photographs and linked memories. Chapters can be reordered. The timeline can also be generated automatically from memories, or show manual chapters plus automatic year-by-year entries.
+**The Journey** — timeline chapters written by hand: title, subtitle, date, date label, location, description, past/present/future status, photographs and linked albums. Chapters can be reordered. The timeline can also be generated automatically from albums, or show manual chapters plus automatic year-by-year entries.
 
-**Someday — a notebook of things still to come.** The page is a bound page, not a form: an open list of numbered lines, each with a tick box, a title you can edit by clicking it, a short reason, a category, a target date, a priority and a quiet progress hairline. In Edit Mode a write-ahead line sits under the list — type an intention, press **Enter**, and it becomes the next line in the notebook.
+**Someday — a working task list.** Every task is its own record: a title, a checkbox, optional notes and an optional deadline. There is no limit on how many you keep. Click a box to complete a task — it stays where it is, struck through in ink — and click again to put it back. Click the title to edit the task, its notes and its deadline; `×` deletes it with an undo toast; drag the handle to reorder. In Edit Mode a write-ahead line sits under the list: type, press **Enter**, and the task joins the list.
 
-Tick a note and the ink draws across it, it fades, and it files itself into the **Done** drawer at the foot of the page; the toast offers **Undo** for a few seconds, so a mis-tick costs nothing. Open the drawer and tick again to put a note back on the list exactly as it was (its progress is remembered, not reset). Titles are editable in place, `⋯` opens the whole note (reason, category, target date, priority, how far along, filed state, delete) and `×` tears a note out — also undoable. The header carries the open count and a hairline meter of what has been filed; the footer remembers when something was last filed.
-
-Nothing is predefined: no categories, no fixed number of notes, no required fields beyond the title. The Archive tab lists the same notes with reordering, and the section settings can hide progress or the done drawer.
+**Progress is computed, never stored**: `(completed / total) × 100`, worked out on every render — 0% when the list is empty, 100% when everything is done, and the meter moves the instant a box is ticked. Ticking works without entering Edit Mode: the change is saved to the archive immediately.
 
 **Custom sections** — the site is not limited to the built-in sections. Add a section of type *Custom section* and build it from blocks: heading, rich text, image, gallery, video, quote, cards, button, separator, embedded link. Blocks can be added, reordered, duplicated, edited and deleted. Every block and every section has its own layout, width and styling. New sections automatically get a page and a navigation entry — no code required.
 
@@ -172,7 +170,7 @@ If you used the earlier THE UNWRITTEN, the editor can look through this browser 
 
 - scans `localStorage` for entry-like or photograph-like values,
 - scans other IndexedDB databases for image blobs and data URLs,
-- converts old *moments* into *memories*, keeping every photograph and linking the ones that belonged together,
+- converts old *moments* into *albums*, keeping every photograph and linking the ones that belonged together,
 - keeps unattached photographs in a **Recovered photographs** album so nothing is lost,
 - preserves thoughts, goals, categories, tags, dates and places,
 - writes a snapshot of everything it found into `localStorage` (`unwritten:legacy-snapshot:*`) before importing,
@@ -254,16 +252,16 @@ src/
   features/
     editor/               editor shell, panels, section settings, block editor,
                           rich text, image field, managers modal
-    gallery/              album manager + album editor
-    memories/             memory manager + memory editor
+    gallery/              flat photograph manager
+    albums/               album manager, album editor, album operations
     thoughts/             thought manager + thought editor
-    goals/                goal manager/editor
+    goals/                task manager/editor (Someday)
     journey/              chapter manager/editor
     media/                media picker, upload queue, photo manager
     backup/               backup / import / recovery dialog
     auth/                 owner sign-in
   model/                  content schema, factories, selectors, sample content
-  pages/                  home, section, album, memory, thought, not found
+  pages/                  home, section, album, thought, not found
   services/               IndexedDB, media pipeline, storage adapters,
                           migration, backup, media URL resolution
   state/                  archive provider, editor provider, toasts, theme
@@ -276,7 +274,7 @@ scripts/                  data/layout/image tests, local image endpoint,
 supabase/schema.sql       database, storage and RLS setup
 ```
 
-The whole site is one JSON document (`schema: 3`): design tokens, navigation, sections, albums, memories, thoughts, goals and chapters. Photographs are referenced by `mediaId`; each media id resolves to a relative file path in `public/images/` (or to the blob in IndexedDB / Supabase Storage in the other modes), keeping the document small and saves fast. Section rendering is data-driven — a new section type needs a schema default and one renderer entry, never a hardcoded page.
+The whole site is one JSON document (`schema: 4`): design tokens, navigation, sections, the flat `gallery`, `albums`, thoughts, tasks (`goals`) and chapters. There is exactly one collection per meaning — gallery photographs are never album photographs, albums own their own photographs, and the shortcuts are derived from the album records. Documents from earlier versions are migrated on load (old gallery albums and old memories both become albums, chapter links become `albumIds`, and a flat gallery is backfilled from the old photographs once). Photographs are referenced by `mediaId`; each media id resolves to a relative file path in `public/images/` (or to the blob in IndexedDB / Supabase Storage in the other modes), keeping the document small and saves fast. Section rendering is data-driven — a new section type needs a schema default and one renderer entry, never a hardcoded page.
 
 ---
 

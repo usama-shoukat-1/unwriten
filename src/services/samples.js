@@ -9,8 +9,8 @@ export async function loadSampleContent(editor, adapter, onProgress) {
   const sample = await createSampleCollections(adapter, onProgress);
   editor.update((content) => ({
     ...content,
+    gallery: { ...(content.gallery || {}), photos: [...(content.gallery?.photos || []), ...((sample.gallery && sample.gallery.photos) || [])] },
     albums: [...content.albums, ...sample.albums],
-    memories: [...content.memories, ...sample.memories],
     thoughts: [...content.thoughts, ...sample.thoughts],
     goals: [...content.goals, ...sample.goals],
     chapters: [...content.chapters, ...sample.chapters],

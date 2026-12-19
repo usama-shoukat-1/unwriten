@@ -9,7 +9,6 @@ import { Footer } from './components/navigation/Footer.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { SectionPage } from './pages/SectionPage.jsx';
 import { AlbumPage } from './pages/AlbumPage.jsx';
-import { MemoryPage } from './pages/MemoryPage.jsx';
 import { ThoughtPage } from './pages/ThoughtPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { EditorShell } from './features/editor/EditorShell.jsx';
@@ -103,8 +102,9 @@ function Site() {
     const [first, second] = route.segments;
     if (!first) return <HomePage />;
     if (first === 's' && second) return <SectionPage slug={second} />;
+    // Albums live in Memories; an old /gallery/:id link still resolves.
+    if (first === 'memories' && second) return <AlbumPage albumId={second} />;
     if (first === 'gallery' && second) return <AlbumPage albumId={second} />;
-    if (first === 'memories' && second) return <MemoryPage memoryId={second} />;
     if (first === 'thoughts' && second) return <ThoughtPage thoughtId={second} />;
     return <NotFoundPage />;
   }, [route.path]);

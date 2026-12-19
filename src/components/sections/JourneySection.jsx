@@ -3,7 +3,7 @@ import { MaybeHeader } from './SectionHeader.jsx';
 import { Img } from '../common/Img.jsx';
 import { Link } from '../../lib/router.jsx';
 import { useEditor } from '../../state/EditorProvider.jsx';
-import { autoChaptersFromMemories, chapterPhotos, sortedChapters } from '../../model/selectors.js';
+import { autoChaptersFromAlbums, chapterPhotos, sortedChapters } from '../../model/selectors.js';
 import { formatDate } from '../../lib/format.js';
 import { SectionEmpty } from '../common/SectionEmpty.jsx';
 
@@ -19,17 +19,17 @@ export function JourneySection({ section, content, hideHeader = false }) {
       auto: false,
     }));
     if (mode === 'manual') return manual;
-    const auto = autoChaptersFromMemories(content);
+    const auto = autoChaptersFromAlbums(content);
     if (mode === 'auto') return auto;
-    // both: keep manual chapters, then add auto entries for memories no chapter references
-    const linked = new Set(manual.flatMap((chapter) => chapter.memoryIds || []));
+    // both: keep manual chapters, then add auto entries for albums no chapter references
+    const linked = new Set(manual.flatMap((chapter) => chapter.albumIds || []));
     const remaining = auto
-      .map((chapter) => ({ ...chapter, memories: chapter.memories.filter((memory) => !linked.has(memory.id)) }))
-      .filter((chapter) => chapter.memories.length)
+      .map((chapter) => ({ ...chapter, albums: chapter.albums.filter((album) => !linked.has(album.id)) }))
+      .filter((chapter) => chapter.albums.length)
       .map((chapter) => ({
         ...chapter,
-        photos: chapter.memories.flatMap((memory) => memory.photos || []).slice(0, 6),
-        memoryIds: chapter.memories.map((memory) => memory.id),
+        photos: chapter.albums.flatMap((album) => album.photos || []).slice(0, 6),
+        albumIds: chapter.albums.map((album) => album.id),
       }));
     return [...manual, ...remaining];
   }, [content, mode]);
@@ -82,7 +82,7 @@ export function JourneySection({ section, content, hideHeader = false }) {
               </button>
             ) : null
           }
-          hint={editing ? 'Or switch this section to automatic entries built from your memories.' : null}
+          hint={editing ? 'Or switch this section to automatic entries built from your albums.' : null}
         />
       ) : orientation === 'horizontal' ? (
         <div className="timeline-horizontal">
@@ -99,9 +99,9 @@ export function JourneySection({ section, content, hideHeader = false }) {
                   ))}
                 </div>
               ) : null}
-              {chapter.memoryIds?.[0] ? (
-                <Link className="text-link" to={`/memories/${chapter.memoryIds[0]}`}>
-                  Read the memory →
+              {chapter.albumIds?.[0] ? (
+                <Link className="text-link" to={`/memories/${chapter.albumIds[0]}`}>
+                  Open the album →
                 </Link>
               ) : null}
             </article>
@@ -130,20 +130,20 @@ export function JourneySection({ section, content, hideHeader = false }) {
                   ))}
                 </div>
               ) : null}
-              {chapter.memoryIds?.length ? (
+              {chapter.albumIds?.length ? (
                 <div className="row gap-16" style={{ marginTop: 16, flexWrap: 'wrap' }}>
-                  {chapter.memoryIds.slice(0, 3).map((memoryId) => {
-                    const memory = content.memories.find((item) => item.id === memoryId);
-                    if (!memory) return null;
+                  {chapter.albumIds.slice(0, 3).map((albumId) => {
+                    const album = (content.albums || []).find((item) => item.id === albumId);
+                    if (!album) return null;
                     return (
-                      <Link key={memoryId} className="text-link" to={`/memories/${memoryId}`}>
-                        {memory.title} →
+                      <Link key={albumId} className="text-link" to={`/memories/${albumId}`}>
+                        {album.title} →
                       </Link>
                     );
                   })}
                 </div>
               ) : null}
-              {editing && chapter.auto ? <p className="muted tiny" style={{ marginTop: 10 }}>Generated from memories · switch to manual in section settings</p> : null}
+              {editing && chapter.auto ? <p className="muted tiny" style={{ marginTop: 10 }}>Generated from albums · switch to manual in section settings</p> : null}
             </article>
           ))}
         </div>

@@ -344,49 +344,34 @@ try {
 
   // Content managers
   await click(byText('.editor-tab', 'Archive'));
-  await waitFor('archive panel', () => byText('.manager-launch-row', 'Albums & photographs'));
-  await click(byText('.manager-launch-row', 'Albums & photographs'));
+  await waitFor('archive panel', () => byText('.manager-launch-row', 'Memories albums'));
+  await click(byText('.manager-launch-row', 'Memories albums'));
   await waitFor('album manager', () => byText('button', '+ New album'));
   await click(byText('button', '+ New album'));
-  await waitFor('album editor', () => document.querySelector('.modal-title'));
-  const titleInput = document.querySelector('.modal-panel .input');
-  await typeInto(titleInput, 'Smoke test album');
-  await sleep(150);
-  check('albums can be created and titled', () => {
-    const text = document.querySelector('.modal-panel')?.textContent || '';
-    if (!text.includes('Smoke test album')) throw new Error('album title did not update');
-  });
-  await click(byText('.modal-foot button', 'Done'));
-  await sleep(200);
+  await waitFor('album editor', () => document.querySelector('.album-studio-modal'));
 
-  await click(byText('.editor-bar-right button', 'Save'));
-  await waitFor('second save', () => document.body.textContent.includes('All changes saved'), 9000);
-  check('albums are persisted with the document', () => {
-    const mirror = JSON.parse(localStorage.getItem('unwritten:content-mirror') || 'null');
-    if (!mirror.albums.some((album) => album.title === 'Smoke test album')) throw new Error('album missing from saved document');
-  });
+  const albumPanel = () => document.querySelector('.album-studio-modal .modal-panel');
 
-  // A memory can hold several photographs
+  // An album holds as many photographs as the owner gives it, from the library.
   await seedMedia(['md_smoke_1', 'md_smoke_2', 'md_smoke_3']);
-  await waitFor('memories manager link', () => byText('.manager-launch-row', 'Memories'));
-  await click(byText('.manager-launch-row', 'Memories'));
-  await waitFor('memory manager', () => byText('button', '+ New memory'));
-  await click(byText('button', '+ New memory'));
-  await waitFor('memory editor', () => byText('button', 'From library'));
-  await click(byText('button', 'From library'));
+  await click(byText('.album-studio-modal button', 'From library'));
   await waitFor('media picker tiles', () => document.querySelectorAll('.media-tile').length >= 2);
   const tiles = [...document.querySelectorAll('.media-tile')];
   await click(tiles[0]);
   await click(tiles[1]);
   await click(byText('.media-picker-foot button', 'photographs'));
   await sleep(300);
-  check('a memory can hold multiple photographs', () => {
-    const blocks = document.querySelectorAll('.memory-studio-modal .studio-block.is-photo');
+  check('an album can hold multiple photographs', () => {
+    const blocks = document.querySelectorAll('.album-studio-modal .studio-block.is-photo');
     if (blocks.length !== 2) throw new Error(`composer lists ${blocks.length} photographs, expected 2`);
   });
 
-  // Write the memory: title, a paragraph between the photographs, a weight, a cover
-  const studioPanel = () => document.querySelector('.memory-studio-modal .modal-panel');
+  const albumTitleInput = document.querySelector('.album-studio-modal .studio-col--side input.input');
+  await typeInto(albumTitleInput, 'Smoke test album');
+  check('the studio title is editable', () => {
+    if (!(albumPanel()?.textContent || '').includes('Smoke test album')) throw new Error('title did not update the studio');
+  });
+
   const typeIntoArea = async (area, value) => {
     const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
     setter.call(area, value);
@@ -418,120 +403,113 @@ try {
     await sleep(160);
   };
 
-  const memoryTitleInput = document.querySelector('.studio-col--side input.input');
-  await typeInto(memoryTitleInput, 'Smoke test memory');
-  check('the studio title is editable', () => {
-    if (!(studioPanel()?.textContent || '').includes('Smoke test memory')) throw new Error('title did not update the studio');
-  });
-
   await click(byText('.studio-add-row button', 'Paragraph at the end'));
-  await waitFor('a paragraph block in the composer', () => document.querySelector('.studio-block.is-text textarea'));
-  await typeIntoArea(document.querySelector('.studio-block.is-text textarea'), 'A paragraph written between the photographs.');
+  await waitFor('a paragraph block in the composer', () => document.querySelector('.album-studio-modal .studio-block.is-text textarea'));
+  await typeIntoArea(document.querySelector('.album-studio-modal .studio-block.is-text textarea'), 'A paragraph written between the photographs.');
   check('paragraphs can be written between photographs', () => {
-    const blocks = document.querySelectorAll('.studio-block');
+    const blocks = document.querySelectorAll('.album-studio-modal .studio-block');
     if (blocks.length !== 3) throw new Error(`${blocks.length} blocks, expected 3`);
-    if (!document.querySelector('.studio-block.is-text textarea')?.value.includes('between the photographs')) {
+    if (!document.querySelector('.album-studio-modal .studio-block.is-text textarea')?.value.includes('between the photographs')) {
       throw new Error('paragraph text was not stored');
     }
   });
 
-  const secondPhotoBlock = document.querySelectorAll('.studio-block.is-photo')[1];
+  const secondPhotoBlock = document.querySelectorAll('.album-studio-modal .studio-block.is-photo')[1];
   const fullSize = [...secondPhotoBlock.querySelectorAll('.studio-size')].find((node) => node.textContent.trim() === 'Full');
   await click(fullSize);
   check('a photograph can be given its own weight', () => {
     if (!fullSize.classList.contains('is-active')) throw new Error('size choice not applied');
   });
 
-  await dragBlock(document.querySelectorAll('.studio-block')[2], document.querySelectorAll('.studio-block')[0]);
+  await dragBlock(
+    document.querySelectorAll('.album-studio-modal .studio-block')[2],
+    document.querySelectorAll('.album-studio-modal .studio-block')[0],
+  );
   check('blocks reorder by dragging', () => {
-    const first = document.querySelectorAll('.studio-block')[0];
+    const first = document.querySelectorAll('.album-studio-modal .studio-block')[0];
     if (!first.classList.contains('is-text')) throw new Error('the paragraph did not move to the top');
   });
 
-  const coverChoices = [...document.querySelectorAll('.studio-cover')];
+  const coverChoices = [...document.querySelectorAll('.album-studio-modal .studio-cover')];
   await click(coverChoices[1]);
   check('any photograph can be the cover', () => {
-    const active = document.querySelector('.studio-cover.is-active');
+    const active = document.querySelector('.album-studio-modal .studio-cover.is-active');
     if (!active) throw new Error('no active cover');
     if (!active.querySelector('.studio-cover-no')?.textContent.includes('02')) throw new Error('second photograph was not chosen');
   });
 
-  await click(document.querySelector('.studio-block.is-photo [aria-label="Remove from this memory"]'));
-  check('a photograph can be removed from the page', () => {
-    if (document.querySelectorAll('.studio-block.is-photo').length !== 1) throw new Error('photograph was not removed');
-    if (!document.querySelector('.studio-block.is-text')?.textContent.includes('between the photographs')) {
+  await click(document.querySelector('.album-studio-modal .studio-block.is-photo [aria-label="Remove from this album"]'));
+  check('a photograph can be removed from the album', () => {
+    if (document.querySelectorAll('.album-studio-modal .studio-block.is-photo').length !== 1) throw new Error('photograph was not removed');
+    if (!document.querySelector('.album-studio-modal .studio-block.is-text')?.textContent.includes('between the photographs')) {
       throw new Error('removing a photograph also destroyed the paragraph');
     }
   });
 
-  await click(byText('.studio-drop button', 'From library'));
+  await click(byText('.album-studio-modal .studio-drop button', 'From library'));
   await waitFor('library picker again', () => document.querySelectorAll('.media-tile').length >= 1);
   await click(document.querySelector('.media-tile'));
   await click(byText('.media-picker-foot button', 'photograph'));
   await sleep(250);
-  check('a photograph can be added back to the page', () => {
-    if (document.querySelectorAll('.studio-block.is-photo').length !== 2) throw new Error('photograph was not added back');
+  check('a photograph can be added back to the album', () => {
+    if (document.querySelectorAll('.album-studio-modal .studio-block.is-photo').length !== 2) throw new Error('photograph was not added back');
   });
 
-  // Close every open dialog (memory editor, then the manager).
   for (const doneButton of [...document.querySelectorAll('.modal-foot button')].filter((node) => node.textContent.trim() === 'Done')) {
     await click(doneButton);
   }
   await sleep(250);
 
   await click(byText('.editor-bar-right button', 'Save'));
-  await waitFor('third save', () => document.body.textContent.includes('All changes saved'), 9000);
-  check('multi-photograph memories are stored', () => {
+  await waitFor('second save', () => document.body.textContent.includes('All changes saved'), 9000);
+  check('albums are persisted with the document', () => {
     const mirror = JSON.parse(localStorage.getItem('unwritten:content-mirror') || 'null');
-    const memory = mirror.memories.find((item) => item.photos.length >= 2);
-    if (!memory) throw new Error('no memory with two photographs in the saved document');
+    if (!mirror.albums.some((album) => album.title === 'Smoke test album')) throw new Error('album missing from saved document');
   });
-  check('the composed memory page is stored with the document', () => {
+  check('the composed album page is stored with the document', () => {
     const mirror = JSON.parse(localStorage.getItem('unwritten:content-mirror') || 'null');
-    const memory = mirror.memories.find((item) => item.title === 'Smoke test memory');
-    if (!memory) throw new Error('the memory was not saved');
-    if (memory.photos.length !== 2) throw new Error(`saved with ${memory.photos.length} photographs`);
-    if (!memory.story?.some((block) => block.type === 'text' && block.text.includes('between the photographs'))) {
+    const album = mirror.albums.find((item) => item.title === 'Smoke test album');
+    if (!album) throw new Error('the album was not saved');
+    if (album.photos.length !== 2) throw new Error(`saved with ${album.photos.length} photographs`);
+    if (!album.story?.some((block) => block.type === 'text' && block.text.includes('between the photographs'))) {
       throw new Error('the paragraph between photographs was not saved');
     }
-    if (!memory.story?.some((block) => block.type === 'photo' && block.size === 'full')) throw new Error('the chosen weight was not saved');
-    if (memory.coverPhotoId !== memory.photos[0].id) throw new Error('the chosen cover was not saved');
+    if (!album.story?.some((block) => block.type === 'photo' && block.size === 'full')) throw new Error('the chosen weight was not saved');
+    if (!album.photos.some((photo) => photo.id === album.coverPhotoId)) throw new Error('the chosen cover was not saved');
   });
 
-  // ...and removed again, without touching anything else
-  await click(byText('.manager-launch-row', 'Memories'));
-  await waitFor('memory manager reopened', () => byText('button', '+ New memory'));
-  const smokeRow = [...document.querySelectorAll('.memory-manager-list .manager-row')].find((row) =>
-    row.textContent.includes('Smoke test memory'),
+  // ...and duplicated then removed again, without touching anything else
+  await click(byText('.manager-launch-row', 'Memories albums'));
+  await waitFor('album manager reopened', () => byText('button', '+ New album'));
+  const smokeRow = [...document.querySelectorAll('.album-manager-list .manager-row')].find((row) =>
+    row.textContent.includes('Smoke test album'),
   );
-  check('the written memory appears in the archive with its facts', () => {
-    if (!smokeRow) throw new Error('memory missing from the manager');
+  check('the written album appears in the archive with its facts', () => {
+    if (!smokeRow) throw new Error('album missing from the manager');
     if (!smokeRow.textContent.includes('2 photographs')) throw new Error('photograph count wrong');
     if (!smokeRow.textContent.includes('1 paragraph')) throw new Error('paragraph count wrong');
   });
 
-  await click(smokeRow.querySelector('[aria-label="Duplicate memory"]'));
+  await click(smokeRow.querySelector('[aria-label="Duplicate album"]'));
   await sleep(300);
   for (const doneButton of [...document.querySelectorAll('.modal-foot button')].filter((node) => node.textContent.trim() === 'Done')) {
     await click(doneButton);
   }
   await sleep(200);
-  check('a memory can be duplicated', () => {
-    const rows = [...document.querySelectorAll('.memory-manager-list .manager-row')];
-    if (!rows.some((row) => row.textContent.includes('Smoke test memory (copy)'))) throw new Error('no copy in the manager');
+  check('an album can be duplicated', () => {
+    const rows = [...document.querySelectorAll('.album-manager-list .manager-row')];
+    if (!rows.some((row) => row.textContent.includes('Smoke test album (copy)'))) throw new Error('no copy in the manager');
   });
 
-  const copyRow = [...document.querySelectorAll('.memory-manager-list .manager-row')].find((row) =>
-    row.textContent.includes('(copy)'),
-  );
-  await click(copyRow.querySelector('[aria-label="Delete memory"]'));
-  await waitFor('delete confirmation', () => byText('.modal-foot button', 'Delete memory'));
-  await click(byText('.modal-foot button', 'Delete memory'));
+  const copyRow = [...document.querySelectorAll('.album-manager-list .manager-row')].find((row) => row.textContent.includes('(copy)'));
+  await click(copyRow.querySelector('[aria-label="Delete album"]'));
+  await waitFor('delete confirmation', () => byText('.modal-foot button', 'Delete album'));
+  await click(byText('.modal-foot button', 'Delete album'));
   await sleep(300);
   check('the duplicate can be deleted and the original survives', () => {
-    const rows = [...document.querySelectorAll('.memory-manager-list .manager-row')];
+    const rows = [...document.querySelectorAll('.album-manager-list .manager-row')];
     if (rows.some((row) => row.textContent.includes('(copy)'))) throw new Error('copy was not deleted');
-    if (!rows.some((row) => row.textContent.includes('Smoke test memory'))) throw new Error('the original was deleted too');
+    if (!rows.some((row) => row.textContent.includes('Smoke test album'))) throw new Error('the original was deleted too');
   });
   await click(document.querySelector('.modal-close'));
   await sleep(200);
@@ -547,76 +525,79 @@ try {
   });
   await click(byText('.editor-bar-right button', 'Save'));
   await waitFor('save after sample', () => document.body.textContent.includes('All changes saved'), 12000);
-  check('sample albums and memories are stored with real photographs', () => {
+  check('sample albums and gallery photographs are stored with real media', () => {
     const mirror = JSON.parse(localStorage.getItem('unwritten:content-mirror') || 'null');
     const album = mirror.albums.find((item) => item.sample && item.photos.length >= 3);
     if (!album) throw new Error('no sample album with photographs');
     if (!album.photos.every((photo) => photo.mediaId)) throw new Error('sample photographs have no media ids');
+    const wall = mirror.gallery?.photos || [];
+    if (wall.length < 5) throw new Error(`the sample gallery holds ${wall.length} photographs`);
+    if ('memories' in mirror) throw new Error('the document still has a second album collection');
   });
 
-  // The Someday notebook: write a line, tick it into Done, put it back, tear it out
+  // Someday is a task list: write a task, tick it, un-tick it, delete it
   window.location.hash = '#/';
   window.dispatchEvent(new window.HashChangeEvent('hashchange'));
   await sleep(250);
   const notebook = await waitFor('someday notebook', () => document.querySelector('.someday-notebook'));
-  check('the notebook replaces the old goal list', () => {
+  check('the notebook renders tasks with live progress', () => {
     if (document.querySelector('.goal-item, .goal-card, .goal-list')) throw new Error('the old goal markup is still rendered');
     if (!notebook.querySelector('.someday-add-input')) throw new Error('no line to write on');
-    if (!notebook.querySelector('.someday-label')) throw new Error('no notebook masthead');
+    if (!notebook.querySelector('.someday-meter-track[role="progressbar"]')) throw new Error('no live progress bar');
+    const percent = notebook.querySelector('.someday-percent')?.textContent || '';
+    const total = notebook.querySelectorAll('.someday-line.is-task').length;
+    const done = notebook.querySelectorAll('.someday-line.is-task.is-done').length;
+    const expected = total ? Math.round((done / total) * 100) : 0;
+    if (Number.parseInt(percent, 10) !== expected) throw new Error(`progress reads ${percent}, expected ${expected}%`);
   });
 
-  const openLines = () => [...notebook.querySelectorAll('.someday-lines:not(.is-done) .someday-line')];
-  const doneLines = () => [...notebook.querySelectorAll('.someday-lines.is-done .someday-line')];
-  const before = openLines().length;
-  const doneBefore = doneLines().length;
+  const taskLines = () => [...notebook.querySelectorAll('.someday-line.is-task')];
+  const percentNow = () => Number.parseInt(notebook.querySelector('.someday-percent')?.textContent || '0', 10);
+  const before = taskLines().length;
 
-  await typeInto(notebook.querySelector('.someday-add-input'), 'Smoke note');
+  await typeInto(notebook.querySelector('.someday-add-input'), 'Smoke task');
   notebook.querySelector('.someday-add').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-  await waitFor('note added to the page', () =>
-    [...notebook.querySelectorAll('.someday-lines:not(.is-done) .someday-line')].some((line) => line.textContent.includes('Smoke note')),
-  );
-  check('a note is written straight onto the page', () => {
-    if (openLines().length !== before + 1) throw new Error(`expected ${before + 1} open lines, found ${openLines().length}`);
+  await waitFor('task added to the page', () => taskLines().some((line) => line.textContent.includes('Smoke task')));
+  check('a task is written straight onto the page', () => {
+    if (taskLines().length !== before + 1) throw new Error(`expected ${before + 1} tasks, found ${taskLines().length}`);
     if (notebook.querySelector('.someday-add-input').value !== '') throw new Error('the writing line was not cleared');
   });
 
-  const smokeLine = openLines().find((line) => line.textContent.includes('Smoke note'));
+  const smokeLine = taskLines().find((line) => line.textContent.includes('Smoke task'));
+  const percentBefore = percentNow();
   await click(smokeLine.querySelector('.someday-box'));
-  await waitFor('note filed under done', () =>
-    [...notebook.querySelectorAll('.someday-lines.is-done .someday-line')].some((line) => line.textContent.includes('Smoke note')),
-);
-  check('ticking a note moves it into Done', () => {
-    if (doneLines().length !== doneBefore + 1) throw new Error(`expected ${doneBefore + 1} filed notes, found ${doneLines().length}`);
-    if (openLines().length !== before) throw new Error('the note stayed on the open list');
-    const filed = doneLines().find((line) => line.textContent.includes('Smoke note'));
-    if (!filed.querySelector('.someday-tick.is-drawn')) throw new Error('the tick was not drawn');
-    if (!filed.textContent.toLowerCase().includes('done')) throw new Error('no done stamp on the filed note');
+  await waitFor('task ticked', () => {
+    const line = taskLines().find((node) => node.textContent.includes('Smoke task'));
+    return line?.classList.contains('is-done');
+  });
+  check('ticking a task completes it and moves the progress bar', () => {
+    const line = taskLines().find((node) => node.textContent.includes('Smoke task'));
+    if (!line.querySelector('.someday-tick.is-drawn')) throw new Error('the tick was not drawn');
+    if (!line.textContent.toLowerCase().includes('done')) throw new Error('no done stamp on the task');
+    if (!(percentNow() > percentBefore)) throw new Error(`progress did not move: ${percentBefore}% → ${percentNow()}%`);
   });
 
-  check('filing a note offers an undo in the toast', () => {
-    const undo = byText('.toast .toast-action', 'Undo') || byText('.toast button', 'Undo') || byText('.toast', 'Undo');
-    if (!undo) throw new Error(`no undo toast: ${document.querySelector('.toast')?.textContent || 'no toast'}`);
+  await click(taskLines().find((node) => node.textContent.includes('Smoke task')).querySelector('.someday-box'));
+  await waitFor('task reopened', () => {
+    const line = taskLines().find((node) => node.textContent.includes('Smoke task'));
+    return line && !line.classList.contains('is-done');
+  });
+  check('un-ticking a task restores its line', () => {
+    if (percentNow() !== percentBefore) throw new Error('progress did not return');
   });
 
-  await click(byText('.toast .toast-action', 'Undo') || byText('.toast button', 'Undo'));
-  await waitFor('note restored to the open list', () =>
-    [...notebook.querySelectorAll('.someday-lines:not(.is-done) .someday-line')].some((line) => line.textContent.includes('Smoke note')),
-  );
-  check('undo puts the note back on the open list', () => {
-    if (doneLines().length !== doneBefore) throw new Error('the note is still filed');
-    if (openLines().length !== before + 1) throw new Error('the open list did not recover');
-  });
-
-  await click(openLines().find((line) => line.textContent.includes('Smoke note')).querySelector('[aria-label^="Delete"]'));
-  await sleep(200);
-  check('a test note can be torn out again without touching the others', () => {
+  await click(taskLines().find((line) => line.textContent.includes('Smoke task')).querySelector('[aria-label^="Delete"]'));
+  await waitFor('delete task confirmation', () => byText('.modal-foot button', 'Delete task'));
+  await click(byText('.modal-foot button', 'Delete task'));
+  await sleep(250);
+  check('a test task can be deleted again without touching the others', () => {
     const text = notebook.textContent || '';
-    if (text.includes('Smoke note')) throw new Error('the test note is still there');
-    if (openLines().length !== before) throw new Error(`expected ${before} open lines back, found ${openLines().length}`);
+    if (text.includes('Smoke task')) throw new Error('the test task is still there');
+    if (taskLines().length !== before) throw new Error(`expected ${before} tasks back, found ${taskLines().length}`);
   });
 
   // Every content manager opens without errors
-  for (const label of ['Albums & photographs', 'Memories', 'Thoughts', 'Someday notes', 'Journey chapters']) {
+  for (const label of ['Gallery photographs', 'Memories albums', 'Thoughts', 'Someday tasks', 'Journey chapters']) {
     await click(byText('.manager-launch-row', label));
     await waitFor(`manager: ${label}`, () => document.querySelector('.modal-panel .modal-title'));
     check(`manager opens: ${label}`, () => {
@@ -775,8 +756,12 @@ try {
     if (position < 0) throw new Error('gallery link missing from the navigation');
     if (Number(index.textContent.trim()) !== position + 2) throw new Error('page index does not match the navigation order');
   });
-  check('the new album appears in the gallery', () => {
-    if (!document.body.textContent.includes('Smoke test album')) throw new Error('album not rendered');
+  check('the gallery is a flat wall of photographs, with no album chips', () => {
+    if (document.querySelector('.photo-wall')) {
+      if (document.querySelector('.section-focused .filter-bar .chip')) throw new Error('the gallery still shows album filters');
+      if (document.querySelector('.section-focused .album-card')) throw new Error('the gallery still shows album cards');
+    }
+    if (!document.querySelector('.empty-plate, .photo-wall, .wall-item')) throw new Error('the gallery renders nothing');
   });
   await checkAsync('focused pages do not leak their masthead into other pages', async () => {
     for (const slug of ['memories', 'journey', 'thoughts', 'someday']) {

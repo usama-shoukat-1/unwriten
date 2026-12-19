@@ -1,15 +1,15 @@
 import { truncate } from '../lib/format.js';
 import { storyFromPhotos, syncStoryWithPhotos } from './story.js';
+import { photoRatio } from './schema.js';
 
-export const albumCoverPhoto = (album) => {
-  if (!album?.photos?.length) return null;
-  return album.photos.find((p) => p.id === album.coverPhotoId) || album.photos[0];
-};
+/* ------------------------------------------------------------------ */
+/* Gallery — one flat photography collection                           */
+/* ------------------------------------------------------------------ */
 
-export const memoryCoverPhoto = (memory) => {
-  if (!memory) return null;
-  return memory.photos?.find((p) => p.id === memory.coverPhotoId) || memory.photos?.[0] || null;
-};
+export const galleryPhotos = (content) => (content?.gallery?.photos || []).filter(Boolean);
+
+/** Display ratio of a gallery photograph, when its size is known. */
+export const galleryPhotoRatio = (photo) => photoRatio(photo);
 
 export const toLightboxItem = (photo, extra = {}) => ({
   id: photo.id,
@@ -23,66 +23,64 @@ export const toLightboxItem = (photo, extra = {}) => ({
   ...extra,
 });
 
-export const albumPhotosForLightbox = (album) =>
-  (album?.photos || []).map((photo) => toLightboxItem(photo));
-
-export const albumCategories = (albums) => {
-  const set = new Set();
-  albums.forEach((album) => {
-    (album.categories || []).forEach((category) => category && set.add(category));
-    (album.tags || []).forEach((tag) => tag && set.add(tag));
-  });
-  return [...set];
-};
-
-export const filterAlbums = (albums, { query = '', category = '' } = {}) => {
-  const q = query.trim().toLowerCase();
-  return albums.filter((album) => {
-    if (album.visible === false) return false;
-    if (category && ![...(album.categories || []), ...(album.tags || [])].some((c) => c.toLowerCase() === category.toLowerCase())) return false;
-    if (!q) return true;
-    const haystack = [album.title, album.subtitle, album.description, ...(album.tags || []), ...(album.categories || [])]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-    return haystack.includes(q);
-  });
-};
-
-export const visibleMemories = (content) => (content.memories || []).filter((memory) => memory.visible !== false);
-
-export const sortedMemories = (content) =>
-  [...visibleMemories(content)].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+export const galleryLightboxItems = (content) => galleryPhotos(content).map((photo) => toLightboxItem(photo));
 
 /* ------------------------------------------------------------------ */
-/* Memories                                                            */
+/* Albums (Memories)                                                   */
 /* ------------------------------------------------------------------ */
+
+export const albumCoverPhoto = (album) => {
+  if (!album?.photos?.length) return null;
+  return album.photos.find((photo) => photo.id === album.coverPhotoId) || album.photos[0];
+};
+
+export const albumPhotosForLightbox = (album) => (album?.photos || []).map((photo) => toLightboxItem(photo));
+
+export const visibleAlbums = (content) => (content?.albums || []).filter((album) => album.visible !== false);
 
 /**
- * The ordered page of a memory. Authored blocks win; anything else falls back to
- * a rhythm derived from the photographs, so old memories still get a designed
- * layout and new photographs never silently disappear from the page.
+ * Albums in the owner's order — newest date first when dates exist, otherwise
+ * the stored order. `order` is what drag-to-reorder writes.
  */
-export const memoryStory = (memory) => {
-  if (!memory) return [];
-  const photos = memory.photos || [];
-  if (!(memory.story || []).length) {
-    return storyFromPhotos(photos, { excludePhotoId: memory.coverPhotoId || photos[0]?.id || null });
+export const sortedAlbums = (content) =>
+  [...visibleAlbums(content)].sort((a, b) => {
+    const orderA = Number(a.order) || 0;
+    const orderB = Number(b.order) || 0;
+    const dateA = String(a.date || '');
+    const dateB = String(b.date || '');
+    if (dateA && dateB && dateA !== dateB) return dateB.localeCompare(dateA);
+    if (orderA !== orderB) return orderA - orderB;
+    return String(a.title || '').localeCompare(String(b.title || ''));
+  });
+
+/**
+ * The shortcuts above the albums. Derived from the album records themselves —
+ * there is no separate list of filters to keep in step, so creating, renaming or
+ * deleting an album changes the shortcuts in the same render.
+ */
+export const albumFilters = (albums = []) => albums.map((album) => ({ id: album.id, label: album.title || 'Untitled album' }));
+
+export const albumPhotoCount = (album) => (album?.photos || []).length;
+
+/**
+ * The ordered page of an album. Authored blocks win; anything else falls back to
+ * a rhythm derived from the photographs, so an album with no written arrangement
+ * still opens as a properly composed page and every photograph appears.
+ */
+export const albumStory = (album) => {
+  if (!album) return [];
+  const photos = album.photos || [];
+  if (!(album.story || []).length) {
+    return storyFromPhotos(photos, { excludePhotoId: albumCoverPhoto(album)?.id || null });
   }
-  return syncStoryWithPhotos(memory.story, photos);
+  return syncStoryWithPhotos(album.story, photos);
 };
 
-/**
- * The page flow excludes the cover photograph — it is already the hero of the
- * page, so repeating it directly below would read as a mistake. Its caption
- * stays with the hero.
- */
-export const memoryFlowStory = (memory) => {
-  const coverId = memoryCoverPhoto(memory)?.id || null;
-  return memoryStory(memory).filter((block) => !(block.type === 'photo' && block.photoId === coverId));
+/** The page flow excludes the cover — it is already the hero of the page. */
+export const albumFlowStory = (album) => {
+  const coverId = albumCoverPhoto(album)?.id || null;
+  return albumStory(album).filter((block) => !(block.type === 'photo' && block.photoId === coverId));
 };
-
-export const memoryPhotoCount = (memory) => (memory?.photos || []).length;
 
 const stripMarkup = (html = '') =>
   String(html)
@@ -97,19 +95,19 @@ const stripMarkup = (html = '') =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** The one-line description used on cards: custom excerpt first, then the story. */
-export const memoryExcerpt = (memory, length = 190) => {
-  const custom = String(memory?.excerpt || '').trim();
+/** The line used on the album cards: custom excerpt first, then the writing. */
+export const albumExcerpt = (album, length = 190) => {
+  const custom = String(album?.excerpt || '').trim();
   if (custom) return custom;
-  return truncate(stripMarkup(memory?.description || ''), length);
+  return truncate(stripMarkup(album?.description || ''), length);
 };
 
-export const memoryPlainStory = (memory) => stripMarkup(memory?.description || '');
+export const albumPlainText = (album) => stripMarkup(album?.description || '');
 
-/** Where this memory sits in the diary, for the prev/next navigation. */
-export const adjacentMemories = (content, id) => {
-  const list = sortedMemories(content);
-  const index = list.findIndex((memory) => memory.id === id);
+/** Where this album sits in the shelf, for the previous/next navigation. */
+export const adjacentAlbums = (content, id) => {
+  const list = sortedAlbums(content);
+  const index = list.findIndex((album) => album.id === id);
   if (index === -1) return { index: -1, total: list.length, previous: null, next: null };
   return {
     index,
@@ -119,6 +117,10 @@ export const adjacentMemories = (content, id) => {
   };
 };
 
+/* ------------------------------------------------------------------ */
+/* Thoughts                                                            */
+/* ------------------------------------------------------------------ */
+
 export const visibleThoughts = (content) => (content.thoughts || []).filter((thought) => thought.visible !== false);
 
 export const sortedThoughts = (content) =>
@@ -126,27 +128,35 @@ export const sortedThoughts = (content) =>
 
 export const thoughtExcerpt = (thought, length = 220) => truncate(thought?.body || '', length);
 
-export const sortedGoals = (goals, { completedFirst = false } = {}) => {
-  const rank = { high: 0, normal: 1, low: 2 };
-  return [...goals].sort((a, b) => {
-    if (a.completed !== b.completed) {
-      if (completedFirst) return a.completed ? -1 : 1;
-      return a.completed ? 1 : -1;
-    }
-    const priority = (rank[a.priority] ?? 1) - (rank[b.priority] ?? 1);
-    if (priority !== 0) return priority;
-    const orderA = Number(a.order) || 0;
-    const orderB = Number(b.order) || 0;
-    if (orderA !== orderB) return orderA - orderB;
-    return String(a.title).localeCompare(String(b.title));
-  });
-};
+/* ------------------------------------------------------------------ */
+/* Someday tasks                                                       */
+/* ------------------------------------------------------------------ */
 
-export const goalStats = (goals) => {
+/**
+ * Tasks keep the owner's order. Completed tasks stay where they are (struck
+ * through), so ticking never moves a line out from under the pointer.
+ */
+export const sortedGoals = (goals = []) =>
+  [...goals].sort((a, b) => {
+    const orderA = Number(a.order);
+    const orderB = Number(b.order);
+    if (Number.isFinite(orderA) && Number.isFinite(orderB) && orderA !== orderB) return orderA - orderB;
+    return String(a.title || '').localeCompare(String(b.title || ''));
+  });
+
+/** Progress is always computed — never stored as a percentage. */
+export const goalStats = (goals = []) => {
   const total = goals.length;
   const done = goals.filter((goal) => goal.completed).length;
   return { total, done, open: total - done, percent: total ? Math.round((done / total) * 100) : 0 };
 };
+
+export const nextGoalOrder = (goals = []) =>
+  goals.reduce((max, goal) => Math.max(max, Number(goal.order) || 0), 0) + 1;
+
+/* ------------------------------------------------------------------ */
+/* Journey                                                             */
+/* ------------------------------------------------------------------ */
 
 export const sortedChapters = (chapters) =>
   [...chapters].sort((a, b) => {
@@ -156,14 +166,14 @@ export const sortedChapters = (chapters) =>
     return String(a.date || '').localeCompare(String(b.date || ''));
   });
 
-/** Chapters generated from memories, grouped by year — used when the section allows it. */
-export const autoChaptersFromMemories = (content) => {
-  const memories = sortedMemories(content).filter((memory) => memory.date);
+/** Chapters generated from albums, grouped by year — used when the section allows it. */
+export const autoChaptersFromAlbums = (content) => {
+  const albums = sortedAlbums(content).filter((album) => album.date);
   const groups = new Map();
-  for (const memory of memories) {
-    const key = String(memory.date).slice(0, 4) || 'Undated';
+  for (const album of albums) {
+    const key = String(album.date).slice(0, 4) || 'Undated';
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(memory);
+    groups.get(key).push(album);
   }
   return [...groups.entries()]
     .sort((a, b) => String(b[0]).localeCompare(String(a[0])))
@@ -171,13 +181,13 @@ export const autoChaptersFromMemories = (content) => {
       id: `auto_${year}`,
       auto: true,
       dateLabel: year,
-      title: `${items.length} ${items.length === 1 ? 'memory' : 'memories'} from ${year}`,
+      title: `${items.length} ${items.length === 1 ? 'album' : 'albums'} from ${year}`,
       description: '',
       location: '',
       status: Number(year) > new Date().getFullYear() ? 'future' : 'past',
-      memories: items,
-      photos: items.flatMap((memory) => memory.photos || []).slice(0, 6),
-      memoryIds: items.map((memory) => memory.id),
+      albums: items,
+      photos: items.flatMap((album) => album.photos || []).slice(0, 6),
+      albumIds: items.map((album) => album.id),
     }));
 };
 
@@ -185,21 +195,25 @@ export const chapterPhotos = (chapter, content) => {
   const direct = (chapter.photoIds || [])
     .map((mediaId) => ({ id: mediaId, mediaId }))
     .filter((photo) => photo.mediaId);
-  const fromMemories = (chapter.memoryIds || []).flatMap((memoryId) => {
-    const memory = (content.memories || []).find((item) => item.id === memoryId);
-    return memory ? memory.photos || [] : [];
+  const fromAlbums = (chapter.albumIds || []).flatMap((albumId) => {
+    const album = (content.albums || []).find((item) => item.id === albumId);
+    return album ? album.photos || [] : [];
   });
   const unique = new Map();
-  [...direct, ...fromMemories].forEach((photo) => {
+  [...direct, ...fromAlbums].forEach((photo) => {
     const key = photo.mediaId || photo.id;
     if (key && !unique.has(key)) unique.set(key, photo);
   });
   return [...unique.values()];
 };
 
+/** Every photograph in the archive, however it is filed. */
 export const totalPhotos = (content) =>
-  (content.albums || []).reduce((sum, album) => sum + (album.photos?.length || 0), 0) +
-  (content.memories || []).reduce((sum, memory) => sum + (memory.photos?.length || 0), 0);
+  galleryPhotos(content).length + (content.albums || []).reduce((sum, album) => sum + (album.photos?.length || 0), 0);
+
+/* ------------------------------------------------------------------ */
+/* Section state                                                       */
+/* ------------------------------------------------------------------ */
 
 /**
  * True when a section has nothing to show yet. Used for tighter spacing and
@@ -209,14 +223,14 @@ export function sectionIsEmpty(section, content) {
   if (!section || !content) return false;
   switch (section.type) {
     case 'gallery':
-      return !(content.albums || []).some((album) => album.visible !== false);
+      return galleryPhotos(content).length === 0;
     case 'memories':
-      return !(content.memories || []).length;
+      return (content.albums || []).length === 0;
     case 'thoughts':
       return !(content.thoughts || []).length;
     case 'journey': {
       const automatic = section.content?.source === 'auto' || section.content?.source === 'both';
-      if (automatic && (content.memories || []).length) return false;
+      if (automatic && (content.albums || []).length) return false;
       return !(content.chapters || []).length;
     }
     case 'someday':
@@ -234,6 +248,5 @@ export const sectionSlugFor = (content, type, fallback = '') => {
   return section ? `/s/${section.slug}` : fallback || '/';
 };
 
-export const findMemory = (content, id) => (content.memories || []).find((memory) => memory.id === id) || null;
-export const findAlbum = (content, id) => (content.albums || []).find((album) => album.id === id) || null;
-export const findThought = (content, id) => (content.thoughts || []).find((thought) => thought.id === id) || null;
+export const findAlbum = (content, id) => (content?.albums || []).find((album) => album.id === id) || null;
+export const findThought = (content, id) => (content?.thoughts || []).find((thought) => thought.id === id) || null;

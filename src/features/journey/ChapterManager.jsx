@@ -86,21 +86,21 @@ function ChapterEditorModal({ chapterId, onClose }) {
         ) : null}
 
         <div>
-          <span className="field-label">Linked memories</span>
+          <span className="field-label">Linked albums</span>
           <div className="checklist">
-            {content.memories.length === 0 ? <p className="muted small">No memories yet.</p> : null}
-            {content.memories.map((memory) => {
-              const checked = chapter.memoryIds.includes(memory.id);
+            {(content.albums || []).length === 0 ? <p className="muted small">No albums yet.</p> : null}
+            {(content.albums || []).map((album) => {
+              const checked = (chapter.albumIds || []).includes(album.id);
               return (
-                <label key={memory.id} className="checklist-row">
+                <label key={album.id} className="checklist-row">
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={() =>
-                      patch({ memoryIds: checked ? chapter.memoryIds.filter((id) => id !== memory.id) : [...chapter.memoryIds, memory.id] })
+                      patch({ albumIds: checked ? (chapter.albumIds || []).filter((id) => id !== album.id) : [...(chapter.albumIds || []), album.id] })
                     }
                   />
-                  <span>{memory.title}</span>
+                  <span>{album.title}</span>
                 </label>
               );
             })}
@@ -145,7 +145,7 @@ export function ChapterManager() {
               <span className="manager-info">
                 <span className="manager-title">{chapter.title}</span>
                 <span className="muted tiny">
-                  {chapter.dateLabel || chapter.date || 'Undated'} · {chapter.status} · {chapter.memoryIds.length} linked · {chapter.photoIds.length} photos
+                  {chapter.dateLabel || chapter.date || 'Undated'} · {chapter.status} · {(chapter.albumIds || []).length} linked · {chapter.photoIds.length} photos
                 </span>
               </span>
               <span className="manager-actions">
